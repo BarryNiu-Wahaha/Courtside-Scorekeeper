@@ -39,7 +39,7 @@ Verified in fresh Edge that game pace and aggregate pace show unavailable, with 
 - Additive migration installed event lineup snapshot/member tables and upload lineup metadata. Existing data checksums remained unchanged through release, apart from expected publication metadata. The later authorized pace correction intentionally changes the first game's duration and associated version/audit/publication records.
 - Final live checks confirmed the recorder controls, box-score plus/minus, revision 13 pace exclusion, and no JavaScript exceptions.
 
-Detailed implementation evidence: [recording improvements verification](../../recording-improvements-verification.md).
+Detailed implementation evidence: [recording improvements verification](../../docs/recording-improvements-verification.md).
 
 ## Next session
 

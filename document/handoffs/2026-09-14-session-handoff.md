@@ -34,7 +34,7 @@ The user asked to see the result and was given the interactive preview and deskt
 - Independent review completed; guest GP and unknown-minute edge cases fixed with regression tests; follow-up review found no further actionable issues.
 - Builds and whitespace checks passed. No need to rerun everything for this documentation-only wrap-up.
 
-Full evidence: [dashboard verification](../../public-dashboard-verification.md).
+Full evidence: [dashboard verification](../../docs/public-dashboard-verification.md).
 
 ## Preview and supporting documents
 
@@ -50,16 +50,16 @@ python -m http.server 8765 --bind 127.0.0.1 --directory .local/dashboard-preview
 Then open `http://127.0.0.1:8765/`.
 
 - Screenshots: `tests/artifacts/dashboard-desktop.png`, `dashboard-390.png`, `dashboard-player.png`, `dashboard-player-mobile.png`, `dashboard-game.png`, `dashboard-game-mobile.png`.
-- User guide, formulas, and deployment notes: [public-dashboard.md](../../public-dashboard.md).
-- Approved design: [dashboard design](../specs/2026-09-13-public-dashboard-design.md).
-- Completed implementation plan: [dashboard plan](2026-09-13-public-dashboard.md).
+- User guide, formulas, and deployment notes: [public-dashboard.md](../../docs/public-dashboard.md).
+- Approved design: [dashboard design](../../docs/superpowers/specs/2026-09-13-public-dashboard-design.md).
+- Completed implementation plan: [dashboard plan](../../docs/superpowers/plans/2026-09-13-public-dashboard.md).
 
 ## Next session
 
 1. Start with any visual feedback the user has on the preview. The local implementation is complete; do not rebuild it from scratch.
 2. When proceeding to release, integrate/push the feature branch as agreed with the user, then deploy the updated backend and static assets. Current cloud sites still have the earlier version.
 3. Run `python -m scorekeeper_remote migrate` against the configured hosted database before using the new backend. This adds `remote_game_details`; the previous live migration predates that table. Existing CSV contracts and schema_version 1 remain supported.
-4. Continue the outstanding hosted setup from [the September 13 handoff](2026-09-08-remote-progress.md): confirm Render's publishing/connection settings privately, obtain and import the user's real current roster with permanent IDs, publish the actual database snapshot, and verify a hosted game upload and admin correction.
+4. Continue the outstanding hosted setup from [the September 13 handoff](../../docs/superpowers/plans/2026-09-08-remote-progress.md): confirm Render's publishing/connection settings privately, obtain and import the user's real current roster with permanent IDs, publish the actual database snapshot, and verify a hosted game upload and admin correction.
 5. Record live verification separately. Local tests and a working sample preview do not establish hosted end-to-end success.
 
 Known hosted addresses: `https://courtside-team.pages.dev/` and `https://courtside-api-hrhm.onrender.com`. Aiven database name is `defaultdb`; local CA is `ca.pem`. Retrieve credentials privately from existing configuration; do not print them or assume prior terminal variables persist.

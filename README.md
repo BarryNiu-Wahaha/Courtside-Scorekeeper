@@ -1,5 +1,7 @@
 # CourtSide
 
+[Repository guide](document/README.md) · [Session handoffs](document/handoffs/)
+
 **An end-to-end basketball data platform: from courtside capture to trustworthy analytics.**
 
 I built CourtSide for a university basketball team to record games, maintain an official history, and explore player and team performance. The project connects offline event capture, Python ingestion, SQL data modeling, a Flask API, public dashboards, and MongoDB visitor analytics.
@@ -122,7 +124,7 @@ Verification recorded on **November 15, 2026**, against application code at `3de
 | JavaScript suite, including two browser-driven checks | **85 passed** |
 | Python discovery | **57 passed; 31 database integration tests skipped** |
 
-The database tests require isolated MySQL/MongoDB instances and were not rerun during that review. Earlier integration and end-to-end results are documented in the [visitor verification record](docs/visitor-activity-verification.md). The latest release context is in the [deployment handoff](docs/superpowers/plans/2026-11-13-session-handoff.md).
+The database tests require isolated MySQL/MongoDB instances and were not rerun during that review. Earlier integration and end-to-end results are documented in the [visitor verification record](docs/visitor-activity-verification.md). The latest release context is in the [deployment handoff](document/handoffs/2026-11-13-session-handoff.md).
 
 Tests cover duplicate and conflicting imports, rollback, stale corrections, uncertain upload outcomes, zero-stat appearances, missing metrics, visitor deduplication, and access restrictions. A separate dashboard browser suite has a documented reduced-motion failure; it is not included in the passing results above.
 
