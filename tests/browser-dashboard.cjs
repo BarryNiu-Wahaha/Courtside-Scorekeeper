@@ -51,7 +51,13 @@ async function shot(name){fs.writeFileSync(path.join(artifacts,name+'.png'),Buff
  await change('#player-search','牛','input');assert.equal(await evaluate("document.querySelectorAll('#player-table tbody tr').length"),1);
  await view('players');await click('#player-table tbody button');assert.equal(await evaluate("document.querySelector('#player-dialog').open"),true);assert.ok((await evaluate("document.querySelector('#player-summary').textContent")).includes('20.0'));
  await change('#profile-period','spring:2026');assert.ok((await evaluate("document.querySelector('#player-note').textContent")).includes('2 appearances'));
- await change('#profile-period','career');await shot('dashboard-player');await click('#player-close');
+ await change('#profile-period','career');await shot('dashboard-player');
+ await click('#player-games button');
+ assert.equal(await evaluate("document.querySelector('#box-dialog').open"),true);
+ await click('#box-close');
+ assert.equal(await evaluate("document.querySelector('#player-dialog').open"),true);
+ assert.equal(await evaluate("document.querySelector('#profile-period').value"),'career');
+ await click('#player-close');
  await change('#player-search','23','input');assert.ok((await evaluate("document.querySelector('#player-table').textContent")).includes('Marcus Lee'));
  await change('#player-search','nothing-matches','input');assert.ok((await evaluate("document.querySelector('#player-table').textContent")).includes('No players'));
  await change('#player-search','','input');await change('#period-select','fall:2026');

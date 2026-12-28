@@ -174,7 +174,7 @@
     const totalTable=el('div',undefined,'table-wrap');totalTable.tabIndex=0;totalTable.setAttribute('role','region');totalTable.setAttribute('aria-label','Player totals');totalTable.append(table(['PTS','OREB','DREB','REB','AST','STL','BLK','TO','PF','MIN'],[[s.points,s.offensive,s.defensive,s.rebounds,s.assists,s.steals,s.blocks,s.turnovers,s.fouls,p.played_ms==null?'—':fmt(p.played_ms/60000)+(p.partial?'*':'')]]));$('player-totals').replaceChildren(totalTable);
     $('player-totals').append(el('p',`Shooting: FG ${s.fgm}/${s.fga} (${pct(p.shooting.fg)}) · 3PT ${s.threeMade}/${s.threeAttempts} (${pct(p.shooting.three)}) · FT ${s.ftm}/${s.fta} (${pct(p.shooting.ft)}) · eFG ${pct(p.shooting.efg)} · TS ${pct(p.shooting.ts)}`,'section-note'));
     if(p.partial)$('player-totals').append(el('p','* Minutes are a known subtotal; some game tracking is partial or unavailable.','section-note'));
-    $('player-games').replaceChildren(table(['Game','Category','MIN','PTS','OREB','REB','AST','STL','BLK','TO'],p.games.sort((a,b)=>descending(a.game,b.game)).map(({game:g,player:q})=>{const s=q.stats||{};return [button(`${g.game_date} · vs ${g.opponent}`,()=>{$('player-dialog').close();openGame(g);}),category(g),q.played_count===0?'DNP':q.played_ms==null?'—':fmt(q.played_ms/60000)+(g.coverage==='complete'?'':'*'),...['points','offensive','rebounds','assists','steals','blocks','turnovers'].map(k=>s[k]??0)];})));
+    $('player-games').replaceChildren(table(['Game','Category','MIN','PTS','OREB','REB','AST','STL','BLK','TO'],p.games.sort((a,b)=>descending(a.game,b.game)).map(({game:g,player:q})=>{const s=q.stats||{};return [button(`${g.game_date} · vs ${g.opponent}`,()=>openGame(g)),category(g),q.played_count===0?'DNP':q.played_ms==null?'—':fmt(q.played_ms/60000)+(g.coverage==='complete'?'':'*'),...['points','offensive','rebounds','assists','steals','blocks','turnovers'].map(k=>s[k]??0)];})));
     if(!p.games.length)$('player-games').replaceChildren(empty('No games for this player','Choose another season, year or their entire career.'));
   }
   function openGame(g){
@@ -204,9 +204,20 @@
       $('published').textContent=data.generated_at?'Last published '+new Date(data.generated_at).toLocaleString():'No games published yet.';render();
     }catch(e){$('load-status').textContent=e.message||'Could not load statistics.';$('published').textContent='Results unavailable';$('retry-load').hidden=false;}
   }
-  $('period-select').onchange=()=>{track('filter_change',{control:'period',value:$('period-select').value});render();};$('category-select').onchange=()=>{track('filter_change',{control:'category',value:$('category-select').value});render();};$('player-search').oninput=()=>{if(summary)renderPlayers();};
+  for(const [control, dashboard, profile] of [
+    ['period', 'period-select', 'profile-period'],
+    ['category', 'category-select', 'profile-category']
+  ]){
+    for(const input of [$(dashboard), $(profile)]){
+      input.onchange=()=>{
+        $(dashboard).value=input.value;
+        track('filter_change',{control,value:input.value});
+        render();
+      };
+    }
+  }
+  $('player-search').oninput=()=>{if(summary)renderPlayers();};
   for(const group of ['appeared','other'])$('players-'+group).onclick=()=>{playerGroup=group;if(summary)renderPlayers();};
-  $('profile-period').onchange=()=>{$('period-select').value=$('profile-period').value;track('filter_change',{control:'period',value:$('profile-period').value});render();};$('profile-category').onchange=()=>{$('category-select').value=$('profile-category').value;track('filter_change',{control:'category',value:$('profile-category').value});render();};
   $('leader-total').onclick=()=>{leaderMode='total';if(summary)renderLeaders();};$('leader-average').onclick=()=>{leaderMode='average';if(summary)renderLeaders();};
   reducedMotion.addEventListener('change',()=>{if(reducedMotion.matches)document.getAnimations().forEach(a=>a.cancel());});
   for(const dialog of document.querySelectorAll('dialog'))dialog.addEventListener('close',()=>dialog.getAnimations().forEach(a=>a.cancel()));

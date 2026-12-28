@@ -23,3 +23,7 @@
 - 左右滑动切队、球权统计、个人数据粒度和计时职责仍需确认。确认前保留现有计分流程。
 - 访客功能已合并 main。11 月交接记录了部署、验证和备份情况。独立可读性重构不得混入 main。
 - 紧急待核实：上次记录的 Aiven MySQL 免费层停服日为 2026-12-21。先核实迁移状态、最新备份和隔离恢复结果。未授权付费升级。
+
+## 2026-12-27
+
+Dashboard and scorekeeper UI refresh on main. See document/handoffs/2026-12-27-session-handoff.md for verification, skill provenance and deployment status.
