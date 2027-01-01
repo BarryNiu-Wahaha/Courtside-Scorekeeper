@@ -11,7 +11,16 @@ let b;
   assert.equal((await fetch(base+'/api/admin/visitor-activity/summary')).status,401);
   b=await browser();await b.send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
   await b.send('Page.navigate',{url:base+'/index.html'});await b.until("document.querySelector('#period-select')?.disabled===false");
-  await b.evaluate("document.querySelector('#period-select').value='career';document.querySelector('#period-select').dispatchEvent(new Event('change'));document.querySelector('.main-nav a[href=\"#players\"]').click();document.querySelector('#player-table tbody button').click();document.querySelector('#player-close').click();document.querySelector('#latest-game .latest-report').click();document.querySelector('#box-close').click();");
+  await b.evaluate(`{
+    const period = document.querySelector('#period-select');
+    period.value = 'career';
+    period.dispatchEvent(new Event('change'));
+    document.querySelector('.main-nav a[href="#players"]').click();
+    document.querySelector('#player-table tbody button').click();
+    document.querySelector('#player-games button').click();
+    document.querySelector('#box-close').click();
+    document.querySelector('#player-close').click();
+  }`);
   await b.delay(11000);
   let data=await(await fetch(base+'/api/admin/visitor-activity/summary',{headers})).json();
   assert.equal(data.visits,1);assert.equal(data.popular_players[0].count,1);assert.equal(data.popular_games[0].count,1);

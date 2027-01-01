@@ -17,9 +17,10 @@
   document.addEventListener('pointerdown',()=>{pointerAction=true;},{capture:true});
   document.addEventListener('keydown',()=>{pointerAction=false;},{capture:true});
   function animateIn(node,kind='panel'){
+    // A dialog can reopen before the browser dispatches its previous close event.
+    node.getAnimations?.().forEach(animation=>animation.cancel());
     if(!pointerAction||reducedMotion.matches||!node.animate)return;
     if(!node.getClientRects().length && node.isConnected)return;
-    node.getAnimations().forEach(a=>a.cancel());
     const transform=kind==='sheet'?'translateY(24px) scale(.98)':'translateY(6px)';
     node.animate([{opacity:0,transform},{opacity:1,transform:'none'}],{duration:kind==='sheet'?260:180,easing:'cubic-bezier(.23,1,.32,1)'});
   }
@@ -220,7 +221,6 @@
   for(const group of ['appeared','other'])$('players-'+group).onclick=()=>{playerGroup=group;if(summary)renderPlayers();};
   $('leader-total').onclick=()=>{leaderMode='total';if(summary)renderLeaders();};$('leader-average').onclick=()=>{leaderMode='average';if(summary)renderLeaders();};
   reducedMotion.addEventListener('change',()=>{if(reducedMotion.matches)document.getAnimations().forEach(a=>a.cancel());});
-  for(const dialog of document.querySelectorAll('dialog'))dialog.addEventListener('close',()=>dialog.getAnimations().forEach(a=>a.cancel()));
   $('player-close').onclick=()=>$('player-dialog').close();$('box-close').onclick=()=>$('box-dialog').close();$('retry-load').onclick=load;
   load();
 })();

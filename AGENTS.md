@@ -27,3 +27,7 @@
 ## 2026-12-27
 
 Dashboard and scorekeeper UI refresh on main. See document/handoffs/2026-12-27-session-handoff.md for verification, skill provenance and deployment status.
+
+## 2026-12-31
+
+Use .agents/skills/create-verification-skill/SKILL.md for release checks. Chrome and Edge passed the dashboard regression for rapid reopening and reduced motion. See document/handoffs/2026-12-31-session-handoff-02.md for database coverage and outstanding device checks.

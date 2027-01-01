@@ -117,16 +117,18 @@ Current analytical work covers descriptive statistics and product usage measurem
 
 ## Verification
 
-Verification recorded on **November 15, 2026**, against application code at `3deee12`:
+Local verification on **December 31, 2026** used demo games and isolated databases.
 
 | Check | Result |
 | --- | --- |
 | JavaScript suite, including two browser-driven checks | **85 passed** |
-| Python discovery | **57 passed; 31 database integration tests skipped** |
+| Python discovery | **57 passed**, 31 database tests skipped in this run |
+| Separate database runs | **24 MySQL and 7 MongoDB tests passed** |
+| Browser journeys | **5 passed** across offline scoring, corrections, dashboard, uploads and visitor activity |
 
-The database tests require isolated MySQL/MongoDB instances and were not rerun during that review. Earlier integration and end-to-end results are documented in the [visitor verification record](docs/visitor-activity-verification.md). The latest release context is in the [deployment handoff](document/handoffs/2026-11-13-session-handoff.md).
+The dashboard suite passed in Chrome and Edge, including rapid report reopening, reduced motion and score persistence after navigation. Tablet and phone checks used emulated viewports. See the [verification record](document/handoffs/2026-12-31-session-handoff-02.md) for scope and the [project verification steps](.agents/skills/create-verification-skill/SKILL.md) for commands.
 
-Tests cover duplicate and conflicting imports, rollback, stale corrections, uncertain upload outcomes, zero-stat appearances, missing metrics, visitor deduplication, and access restrictions. A separate dashboard browser suite has a documented reduced-motion failure; it is not included in the passing results above.
+Tests cover duplicate and conflicting imports, rollback, stale corrections, uncertain upload outcomes, zero-stat appearances, missing metrics, visitor deduplication, and access restrictions.
 
 ```sh
 node --test tests/*.test.cjs
