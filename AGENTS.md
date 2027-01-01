@@ -1,7 +1,7 @@
 # CourtSide
 
 - Read `README.md` and the latest session handoff in `document/handoffs/` before resuming work.
-- Stack: vanilla JavaScript, Flask, MySQL for basketball records, and optional MongoDB for anonymous visitor activity.
+- Stack: vanilla JavaScript, Flask, PostgreSQL or MySQL for basketball records, and optional MongoDB for anonymous visitor activity.
 - Check the current branch/worktree first. Visitor analytics is on main; do not accidentally merge the separate readability refactor.
 - Preserve existing game data, backups, CSVs, and unrelated changes. Never commit credentials or publish private analytics.
 - Edit `src/` for the scorekeeper, then rebuild `Front.html` with `node build.cjs`. Hosted pages live in `site/`.
@@ -33,3 +33,7 @@ Dashboard and scorekeeper UI refresh on main. See document/handoffs/2026-12-27-s
 Use .agents/skills/create-verification-skill/SKILL.md for release checks. Chrome and Edge passed the dashboard regression for rapid reopening and reduced motion. See document/handoffs/2026-12-31-session-handoff-02.md for database coverage and outstanding device checks.
 
 Front.html is generated locally with node build.cjs. The November SQL backup passed isolated restore and public snapshot comparison. The old database endpoint failed DNS resolution. See document/handoffs/2026-12-31-session-handoff-03.md before migration.
+
+## PostgreSQL migration, 2026-12-31
+
+This worktree is feature/postgres-neon, based on local main 3d28555. See docs/postgresql.md. DATABASE_URL selects direct PostgreSQL, otherwise the MySQL path remains available. Keep backups and connection strings outside Git. Production cutover is pending.

@@ -105,5 +105,5 @@ def create_app(repository=None,publisher=None,config=None,visitor_repository=Non
     return app
 
 def _repository_from_env():
-    from .repository import MySQLRepository
-    return MySQLRepository.from_env()
+    from .repository import SQLRepository
+    return SQLRepository.from_env()

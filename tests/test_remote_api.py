@@ -115,7 +115,7 @@ class RemoteApiTests(unittest.TestCase):
         with patch('scorekeeper_pipeline.database.pymysql.connect') as mock:
             connect(Config(ssl_ca='provider-ca.pem'))
             self.assertTrue(mock.call_args.kwargs['ssl_verify_cert']);self.assertTrue(mock.call_args.kwargs['ssl_verify_identity'])
-        with patch.dict('os.environ',{'MYSQL_HOST':'remote.example','MYSQL_SSL_CA':''}):
+        with patch.dict('os.environ',{'MYSQL_HOST':'remote.example','MYSQL_SSL_CA':''},clear=True):
             with self.assertRaises(ValueError):MySQLRepository.from_env()
         app=create_app(self.repo,lambda _:None,dict(SECRET_KEY='s'*32,SCOREKEEPER_PIN='12345678',ADMIN_PIN='99999999',ALLOWED_ORIGINS='https://team.example'))
         client=app.test_client()

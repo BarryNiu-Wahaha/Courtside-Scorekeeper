@@ -7,12 +7,12 @@ from .validation import ValidationError, read_csv
 from .roster import read_roster, read_participation
 
 def parser():
-    result=argparse.ArgumentParser(description='Validate and import CourtSide event CSVs into MySQL.')
+    result=argparse.ArgumentParser(description='Validate and import CourtSide event CSVs into PostgreSQL or MySQL.')
     commands=result.add_subparsers(dest='command',required=True)
-    validate=commands.add_parser('validate',help='Validate a whole CSV without connecting to MySQL')
+    validate=commands.add_parser('validate',help='Validate a whole CSV without a database connection')
     validate.add_argument('file')
     for name in ('validate-roster','validate-participation'):
-        commands.add_parser(name,help='Validate CSV without connecting to MySQL').add_argument('file')
+        commands.add_parser(name,help='Validate CSV without a database connection').add_argument('file')
     for name,description in [('init-db','Create database/tables if absent (never drops data)'),('migrate-db','Add roster and participation support to existing tables'),('import-roster','Preview roster changes; add --apply to save'),('import-participation','Import a game participation snapshot'),('import','Validate and import one game atomically'),('summary','Query an imported game score')]:
         command=commands.add_parser(name,help=description)
         command.add_argument('--host',default=os.environ.get('MYSQL_HOST','localhost'))
@@ -25,6 +25,7 @@ def parser():
     return result
 
 def main(argv=None):
+    argv=sys.argv[1:] if argv is None else argv
     args=parser().parse_args(argv)
     try:
         batch=read_csv(args.file) if args.command in ('validate','import') else None
@@ -36,12 +37,19 @@ def main(argv=None):
             return 0
         from .database import Config, ImportConflict, import_batch, initialize, summary, migrate, import_roster, import_participation
         import pymysql
-        password=os.environ.get('MYSQL_PASSWORD')
-        if password is None:
-            if not sys.stdin.isatty():
-                raise ValueError('Run this command in your own terminal for a hidden password prompt, or set MYSQL_PASSWORD locally. No password argument is accepted.')
-            password=getpass.getpass(f'MySQL password for {args.user}@{args.host}:{args.port}: ')
-        config=Config(host=args.host,port=args.port,user=args.user,password=password,database=args.database,ssl_ca=os.environ.get('MYSQL_SSL_CA') or None)
+        import psycopg
+        if 'DATABASE_URL' in os.environ:
+            if any(arg.split('=')[0] in ('--host','--port','--user','--database') for arg in argv):
+                raise ValueError('Unset DATABASE_URL before specifying a MySQL destination.')
+            from .database import postgres_config
+            config=postgres_config(os.environ['DATABASE_URL'])
+        else:
+            password=os.environ.get('MYSQL_PASSWORD')
+            if password is None:
+                if not sys.stdin.isatty():
+                    raise ValueError('Run this command in your own terminal for a hidden password prompt, or set MYSQL_PASSWORD locally. No password argument is accepted.')
+                password=getpass.getpass(f'MySQL password for {args.user}@{args.host}:{args.port}: ')
+            config=Config(host=args.host,port=args.port,user=args.user,password=password,database=args.database,ssl_ca=os.environ.get('MYSQL_SSL_CA') or None)
         try:
             if args.command=='init-db':
                 initialize(config)
@@ -62,6 +70,9 @@ def main(argv=None):
                 print(json.dumps(row,default=str,ensure_ascii=False,indent=2))
         except ImportConflict as error:
             print(str(error),file=sys.stderr);return 2
+        except psycopg.Error as error:
+            print(f"PostgreSQL operation failed ({error.sqlstate})",file=sys.stderr)
+            return 3
         except pymysql.Error as error:
             code=error.args[0] if error.args else 'unknown'
             message=error.args[1] if len(error.args)>1 else 'Database operation failed.'

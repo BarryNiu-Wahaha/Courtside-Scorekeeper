@@ -19,7 +19,7 @@ I built CourtSide for a university basketball team to record games, maintain an 
 | **Product thinking** | Design distinct workflows for scorekeepers, administrators, and viewers; support unreliable connectivity and video-based recording; instrument usage to inform future improvements. [Recording guide](docs/scorekeeper-guide.md) · [Visitor analytics](docs/visitor-activity.md) |
 | **Engineering reliability** | Preserve retry payloads, audit corrections, recover from publication failures, and test failure cases across the browser, API, and database layers. [Repository logic](scorekeeper_remote/repository.py) · [Tests](tests) |
 
-**Stack:** Python · SQL / MySQL · MongoDB · Flask · JavaScript · Docker · Render · Cloudflare Pages
+**Stack:** Python · SQL / PostgreSQL / MySQL · MongoDB · Flask · JavaScript · Docker · Render · Cloudflare Pages
 
 
 
@@ -56,7 +56,7 @@ flowchart TB
     Recorder -->|"Finished game upload"| API["Flask API · Render"]
     Recorder -->|"CSV export"| CLI["Python validation and import CLI"]
     Admin["Admin interface"] -->|"Roster and corrections"| API
-    API -->|"Validated transaction"| SQL[("MySQL · official game records")]
+    API -->|"Validated transaction"| SQL[("PostgreSQL or MySQL · official game records")]
     CLI -->|"Validated transaction"| SQL
     SQL --> Publisher["Python snapshot publisher"]
     Publisher -->|"Allowlisted JSON and site assets"| Public["Public dashboard · Cloudflare Pages"]
@@ -67,7 +67,7 @@ flowchart TB
     Mongo --> Reports["Admin-only activity reports"]
 ```
 
-MySQL stores the official basketball records. Each play has a composite `(game_id, event_id)` key; participation records track each player's appearance and minutes, and lineup snapshots support historical plus/minus. See the [core schema](sql/schema.sql) and [remote extensions](sql/remote.sql).
+The API and importer use PostgreSQL when `DATABASE_URL` is set. The MySQL backend remains available for existing installations. See [PostgreSQL migration and rollback](docs/postgresql.md). Each play has a composite `(game_id, event_id)` key; participation records track each player's appearance and minutes, and lineup snapshots support historical plus/minus. See the [core schema](sql/schema.sql) and [remote extensions](sql/remote.sql).
 
 The public dashboard reads a static JSON snapshot, keeping public reads independent of backend availability. MongoDB stores optional usage events separately, with its own retention policy. Visitor reports are accessible only through authenticated admin endpoints.
 

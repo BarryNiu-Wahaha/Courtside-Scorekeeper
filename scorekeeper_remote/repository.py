@@ -72,19 +72,22 @@ class MemoryRepository:
             self.published_revision=snapshot['revision'];self.error=None
             return self.publication()['state']
 
-class MySQLRepository:
+class SQLRepository:
     def __init__(self,config):
         from scorekeeper_pipeline import database
         self.config=config; self.D=database; self.publish_lock=threading.RLock()
     @classmethod
     def from_env(cls):
         import os
-        from scorekeeper_pipeline.database import Config
+        from scorekeeper_pipeline.database import Config, postgres_config
+        if 'DATABASE_URL' in os.environ:
+            return cls(postgres_config(os.environ['DATABASE_URL']))
         if os.getenv('MYSQL_HOST','localhost') not in ('localhost','127.0.0.1','::1') and not os.getenv('MYSQL_SSL_CA'):raise ValueError('MYSQL_SSL_CA is required for remote MySQL')
         return cls(Config(host=os.getenv('MYSQL_HOST','localhost'),port=int(os.getenv('MYSQL_PORT','3306')),user=os.getenv('MYSQL_USER','root'),password=os.getenv('MYSQL_PASSWORD',''),database=os.getenv('MYSQL_DATABASE','scorekeeper'),ssl_ca=os.getenv('MYSQL_SSL_CA') or None))
     def migrate(self):
         from pathlib import Path
         self.D.initialize(self.config)
+        if self.config.postgres_url:return
         self.D.migrate(self.config)
         sql=(Path(__file__).resolve().parents[1]/'sql'/'remote.sql').read_text(encoding='utf-8')
         with self.D.connect(self.config) as c:
@@ -111,11 +114,15 @@ class MySQLRepository:
     def _write(self,q,bundle):
         details=bundle.upload.get('game_details')
         if details is not None:
-            q.execute('INSERT INTO remote_game_details(game_id,category,duration_ms,stats_complete) VALUES(%s,%s,%s,%s) ON DUPLICATE KEY UPDATE category=VALUES(category),duration_ms=VALUES(duration_ms),stats_complete=VALUES(stats_complete)',(bundle.game_id,details['category'],details['duration_ms'],details['stats_complete']))
+            details_update=(
+                ' ON CONFLICT (game_id) DO UPDATE SET category=excluded.category,duration_ms=excluded.duration_ms,stats_complete=excluded.stats_complete'
+                if self.config.postgres_url else
+                ' ON DUPLICATE KEY UPDATE category=VALUES(category),duration_ms=VALUES(duration_ms),stats_complete=VALUES(stats_complete)')
+            q.execute('INSERT INTO remote_game_details(game_id,category,duration_ms,stats_complete) VALUES(%s,%s,%s,%s)'+details_update,(bundle.game_id,details['category'],details['duration_ms'],details['stats_complete']))
         else:
             q.execute('DELETE FROM remote_game_details WHERE game_id=%s',(bundle.game_id,))
         for row in bundle.participation:
-            if row['player_id']=='P_GUEST':q.execute("INSERT INTO players(player_id,player_name,jersey_number,is_guest,roster_managed) VALUES('P_GUEST','Guest Player',0,TRUE,FALSE) ON DUPLICATE KEY UPDATE player_name='Guest Player',jersey_number=0,is_guest=TRUE")
+            if row['player_id']=='P_GUEST':q.execute("INSERT INTO players(player_id,player_name,jersey_number,is_guest,roster_managed) VALUES('P_GUEST','Guest Player',0,TRUE,FALSE)"+self.D.upsert(self.config,'player_id',"player_name='Guest Player',jersey_number=0,is_guest=TRUE"))
         fields=('game_id','event_id','player_id','player_name','jersey_number','quarter','game_clock','event_type','points_value','recorded_at','team_side','is_voided')
         for e in bundle.events.events:q.execute('INSERT INTO events('+','.join(fields)+') VALUES('+','.join(['%s']*len(fields))+')',tuple(getattr(e,k) for k in fields))
         for snap in bundle.upload.get('lineups',{}).get('snapshots',[]):
@@ -129,7 +136,7 @@ class MySQLRepository:
         h=digest(bundle.upload)
         with self.D.connect(self.config) as c:
             try:
-                c.begin()
+                self.D.begin(c,self.config)
                 with c.cursor() as q:
                     q.execute('SELECT singleton FROM remote_publication WHERE singleton=1 FOR UPDATE')
                     q.execute('SELECT game_id FROM games WHERE game_id=%s FOR UPDATE',(bundle.game_id,)); legacy=q.fetchone()
@@ -176,7 +183,7 @@ class MySQLRepository:
     def replace(self,game_id,version,bundle):
         with self.D.connect(self.config) as c:
             try:
-                c.begin()
+                self.D.begin(c,self.config)
                 with c.cursor() as q:
                     q.execute('SELECT singleton FROM remote_publication WHERE singleton=1 FOR UPDATE')
                     q.execute('SELECT * FROM remote_uploads WHERE game_id=%s FOR UPDATE',(game_id,));old=q.fetchone()
@@ -193,7 +200,7 @@ class MySQLRepository:
     def set_deleted(self,game_id,version,deleted):
         with self.D.connect(self.config) as c:
             try:
-                c.begin()
+                self.D.begin(c,self.config)
                 with c.cursor() as q:
                     q.execute('SELECT singleton FROM remote_publication WHERE singleton=1 FOR UPDATE')
                     q.execute('SELECT * FROM remote_uploads WHERE game_id=%s FOR UPDATE',(game_id,));old=q.fetchone()
@@ -209,10 +216,10 @@ class MySQLRepository:
         rows=validate_roster_csv(text)
         with self.D.connect(self.config) as c:
             try:
-                c.begin()
+                self.D.begin(c,self.config)
                 with c.cursor() as q:
                     q.execute('SELECT singleton FROM remote_publication WHERE singleton=1 FOR UPDATE')
-                    for r in rows:q.execute('INSERT INTO players(player_id,player_name,jersey_number,enrollment_year,status_override,roster_managed) VALUES(%s,%s,%s,%s,%s,TRUE) ON DUPLICATE KEY UPDATE player_name=%s,jersey_number=%s,enrollment_year=%s,status_override=%s,roster_managed=TRUE',(r['player_id'],r['player_name'],r['jersey_number'],r['enrollment_year'],r['status_override'],r['player_name'],r['jersey_number'],r['enrollment_year'],r['status_override']))
+                    for r in rows:q.execute('INSERT INTO players(player_id,player_name,jersey_number,enrollment_year,status_override,roster_managed) VALUES(%s,%s,%s,%s,%s,TRUE)'+self.D.upsert(self.config,'player_id', 'player_name=%s,jersey_number=%s,enrollment_year=%s,status_override=%s,roster_managed=TRUE'),(r['player_id'],r['player_name'],r['jersey_number'],r['enrollment_year'],r['status_override'],r['player_name'],r['jersey_number'],r['enrollment_year'],r['status_override']))
                     self._publication_pending(q)
                 c.commit()
             except Exception:c.rollback();raise
@@ -226,15 +233,15 @@ class MySQLRepository:
                 q.execute("UPDATE remote_publication SET state='pending',last_error=%s WHERE singleton=1",('Publication failed; retry required',))
             c.commit()
 
-    def snapshot(self,connection=None):
+    def snapshot(self,connection=None, *, in_transaction=False):
         from types import SimpleNamespace
         c=connection or self.D.connect(self.config)
         try:
-            c.begin()
+            if not in_transaction:self.D.begin(c,self.config,snapshot=True)
             with c.cursor() as q:
                 q.execute('SELECT revision FROM remote_publication WHERE singleton=1');revision=q.fetchone()['revision']
                 q.execute('SELECT player_id,player_name,jersey_number,enrollment_year,status_override FROM players WHERE roster_managed=TRUE ORDER BY player_id');roster=q.fetchall()
-                q.execute('SELECT g.game_id,g.game_date,g.opponent,r.deleted,COALESCE(p.coverage,"partial") AS coverage FROM remote_uploads r JOIN games g USING(game_id) LEFT JOIN participation_snapshots p USING(game_id) ORDER BY g.game_date,g.game_id');games=q.fetchall()
+                q.execute('SELECT g.game_id,g.game_date,g.opponent,r.deleted,COALESCE(p.coverage,\'partial\') AS coverage FROM remote_uploads r JOIN games g USING(game_id) LEFT JOIN participation_snapshots p USING(game_id) ORDER BY g.game_date,g.game_id');games=q.fetchall()
                 public_games=[]
                 for g in games:
                     g['game_details']=self._details(q,g['game_id'])
@@ -249,7 +256,7 @@ class MySQLRepository:
                     g['lineups']={'version':1,'snapshots':list(snaps.values())}
                     public_games.extend(build_snapshot(revision,[],[g])['games'])
                     g.pop('events');g.pop('participation')
-            c.rollback()
+            if not in_transaction:c.rollback()
             snapshot=build_snapshot(revision,roster,[])
             snapshot['games']=public_games
             return snapshot
@@ -262,18 +269,24 @@ class MySQLRepository:
             acquired=False
             try:
                 with c.cursor() as q:
-                    q.execute('SELECT GET_LOCK(%s,0) AS acquired',(lock_name,));acquired=q.fetchone()['acquired']==1
+                    if self.config.postgres_url:
+                        q.execute('SELECT pg_try_advisory_lock(hashtextextended(%s,0)) AS acquired',(lock_name,))
+                    else:
+                        q.execute('SELECT GET_LOCK(%s,0) AS acquired',(lock_name,))
+                    acquired=bool(q.fetchone()['acquired'])
+                if self.config.postgres_url:c.commit()
                 if not acquired:return 'pending'
                 snapshot=self.snapshot(c)
                 publisher(snapshot)
                 with c.cursor() as q:
-                    q.execute("UPDATE remote_publication SET published_revision=%s,state=IF(revision=%s,'published','pending'),last_error=NULL WHERE singleton=1",(snapshot['revision'],snapshot['revision']))
+                    q.execute("UPDATE remote_publication SET published_revision=%s,state=CASE WHEN revision=%s THEN 'published' ELSE 'pending' END,last_error=NULL WHERE singleton=1",(snapshot['revision'],snapshot['revision']))
                 c.commit()
                 return self.publication()['state']
             except Exception:
                 c.rollback();self.mark_publication_failed();return 'pending'
             finally:
-                if acquired:
+                # Closing the direct PostgreSQL session releases its advisory lock.
+                if acquired and not self.config.postgres_url:
                     with c.cursor() as q:q.execute('SELECT RELEASE_LOCK(%s)',(lock_name,))
 
     def adopt_legacy(self):
@@ -284,10 +297,10 @@ class MySQLRepository:
             stream=io.StringIO(newline='');writer=csv.DictWriter(stream,fieldnames=columns,extrasaction='ignore');writer.writeheader();writer.writerows(rows);return stream.getvalue()
         with self.D.connect(self.config) as c:
             try:
-                c.begin()
+                self.D.begin(c,self.config)
                 with c.cursor() as q:
                     q.execute('SELECT singleton FROM remote_publication WHERE singleton=1 FOR UPDATE')
-                    q.execute('SELECT g.* FROM games g LEFT JOIN remote_uploads r USING(game_id) WHERE r.game_id IS NULL FOR UPDATE');games=q.fetchall()
+                    q.execute('SELECT g.* FROM games g LEFT JOIN remote_uploads r USING(game_id) WHERE r.game_id IS NULL FOR UPDATE'+(' OF g' if self.config.postgres_url else ''));games=q.fetchall()
                     for g in games:
                         q.execute('SELECT * FROM events WHERE game_id=%s ORDER BY event_id',(g['game_id'],));events=q.fetchall()
                         for e in events:
@@ -298,3 +311,5 @@ class MySQLRepository:
                     if games:self._publication_pending(q)
                 c.commit();return len(games)
             except Exception:c.rollback();raise
+
+MySQLRepository = SQLRepository

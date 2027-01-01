@@ -18,6 +18,7 @@ class Config:
     password: str = field(default='',repr=False)
     database: str = 'scorekeeper'
     ssl_ca: str | None = None
+    postgres_url: str | None = field(default=None, repr=False)
 
     def __post_init__(self):
         if not re.fullmatch(r'[A-Za-z][A-Za-z0-9_]{0,63}',self.database) or self.database.lower() in ('mysql','sys','information_schema','performance_schema'):
@@ -33,7 +34,47 @@ class ImportResult:
     unchanged: int
     stale_voids: int
 
+def postgres_config(url):
+    from psycopg.conninfo import conninfo_to_dict
+    if not url.startswith(('postgresql://','postgres://')):
+        raise ValueError('Expected a PostgreSQL DATABASE_URL')
+    from psycopg import ProgrammingError
+    try:
+        params=conninfo_to_dict(url)
+    except ProgrammingError:
+        raise ValueError('Invalid PostgreSQL DATABASE_URL') from None
+    host=params.get('host','')
+    if not host or ',' in host or '-pooler.' in host.lower() or 'hostaddr' in params:
+        raise ValueError('Use a direct PostgreSQL host for publication locks')
+    return Config(host=host, port=int(params.get('port',5432)), user=params.get('user','postgres'),
+                  database=params.get('dbname','postgres'), postgres_url=url)
+
+
+def begin(connection, config, *, snapshot=False):
+    if not config.postgres_url:
+        connection.begin()
+    elif snapshot:
+        connection.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')
+
+
+def upsert(config, key, updates=None):
+    if config.postgres_url:
+        return f' ON CONFLICT ({key}) ' + ('DO UPDATE SET '+updates if updates else 'DO NOTHING')
+    return ' ON DUPLICATE KEY UPDATE ' + (updates or f'{key}={key}')
+
+
 def connect(config: Config, *, with_database=True):
+    if config.postgres_url:
+        import psycopg
+        from psycopg.rows import dict_row
+        from psycopg.types.json import set_json_loads
+        options={}
+        if config.host not in ('localhost','127.0.0.1','::1'):
+            options.update(sslmode='verify-full',sslrootcert='system')
+        conn=psycopg.connect(config.postgres_url,connect_timeout=10,row_factory=dict_row,**options)
+        # Keep JSON text identical to the MySQL driver for audit and lineup decoding.
+        set_json_loads(lambda data: bytes(data).decode('utf8'),conn)
+        return conn
     return pymysql.connect(host=config.host,port=config.port,user=config.user,password=config.password,
         database=config.database if with_database else None,charset='utf8mb4',cursorclass=DictCursor,
         autocommit=False,connect_timeout=5,read_timeout=20,write_timeout=20,
@@ -41,6 +82,11 @@ def connect(config: Config, *, with_database=True):
         init_command="SET SESSION sql_mode='STRICT_ALL_TABLES,NO_ZERO_DATE,NO_ZERO_IN_DATE,ERROR_FOR_DIVISION_BY_ZERO'")
 
 def initialize(config: Config):
+    if config.postgres_url:
+        sql=(Path(__file__).resolve().parents[1]/'sql'/'postgres.sql').read_text(encoding='utf-8')
+        with connect(config) as connection:
+            connection.execute(sql)
+        return
     schema=(Path(__file__).resolve().parents[1]/'sql'/'schema.sql').read_text(encoding='utf-8')
     schema='\n'.join(line for line in schema.splitlines() if not line.lstrip().startswith('--'))
     schema=schema.replace('`scorekeeper`',f'`{config.database}`')
@@ -59,10 +105,10 @@ def import_batch(config: Config, batch: Batch) -> ImportResult:
     inserted=voided=unchanged=stale=0
     with connect(config) as connection:
         try:
-            connection.begin()
+            begin(connection,config)
             with connection.cursor() as cursor:
                 # Serialize concurrent imports of one game.
-                cursor.execute('INSERT INTO games (game_id,game_date,opponent) VALUES (%s,%s,%s) ON DUPLICATE KEY UPDATE game_id=game_id', (first.game_id,first.game_date,first.opponent))
+                cursor.execute('INSERT INTO games (game_id,game_date,opponent) VALUES (%s,%s,%s)'+upsert(config,'game_id'), (first.game_id,first.game_date,first.opponent))
                 cursor.execute('SELECT * FROM games WHERE game_id=%s FOR UPDATE',(first.game_id,));game=cursor.fetchone()
                 if game['game_date']!=first.game_date or game['opponent']!=first.opponent:
                     raise ImportConflict(f'Game {first.game_id}: stored date/opponent differs. Entire import rolled back.')
@@ -78,8 +124,8 @@ def import_batch(config: Config, batch: Batch) -> ImportResult:
                     if event.player_id and (event.player_id not in latest or (event.recorded_at,event.event_id)>(latest[event.player_id].recorded_at,latest[event.player_id].event_id)):
                         latest[event.player_id]=event
                 for player_id,event in sorted(latest.items()):
-                    cursor.execute('INSERT INTO players (player_id,player_name,jersey_number,last_seen_at,is_guest) VALUES (%s,%s,%s,%s,%s) ON DUPLICATE KEY UPDATE player_id=player_id',(player_id,event.player_name,event.jersey_number,event.recorded_at,player_id=='P_GUEST'))
-                    cursor.execute('UPDATE players SET player_name=IF(roster_managed,player_name,%s),jersey_number=IF(roster_managed,jersey_number,%s),last_seen_at=%s,is_guest=%s WHERE player_id=%s AND (last_seen_at IS NULL OR last_seen_at < %s)',(event.player_name,event.jersey_number,event.recorded_at,player_id=='P_GUEST',player_id,event.recorded_at))
+                    cursor.execute('INSERT INTO players (player_id,player_name,jersey_number,last_seen_at,is_guest) VALUES (%s,%s,%s,%s,%s)'+upsert(config,'player_id'),(player_id,event.player_name,event.jersey_number,event.recorded_at,player_id=='P_GUEST'))
+                    cursor.execute('UPDATE players SET player_name=CASE WHEN roster_managed THEN player_name ELSE %s END,jersey_number=CASE WHEN roster_managed THEN jersey_number ELSE %s END,last_seen_at=%s,is_guest=%s WHERE player_id=%s AND (last_seen_at IS NULL OR last_seen_at < %s)',(event.player_name,event.jersey_number,event.recorded_at,player_id=='P_GUEST',player_id,event.recorded_at))
                 statement='INSERT INTO events ('+','.join(EVENT_FIELDS)+') VALUES ('+','.join(['%s']*len(EVENT_FIELDS))+')'
                 for event in batch.events:
                     old=existing.get(event.event_id)
@@ -102,12 +148,13 @@ def summary(config: Config, game_id: str):
                 COALESCE(SUM(CASE WHEN e.team_side='HOME' AND e.is_voided=FALSE THEN e.points_value ELSE 0 END),0) AS home_points,
                 COALESCE(SUM(CASE WHEN e.team_side='AWAY' AND e.is_voided=FALSE THEN e.points_value ELSE 0 END),0) AS away_points,
                 COUNT(e.event_id) AS recorded_events,
-                COALESCE(SUM(e.is_voided),0) AS voided_events
+                COALESCE(SUM(CASE WHEN e.is_voided THEN 1 ELSE 0 END),0) AS voided_events
                 FROM games g LEFT JOIN events e ON e.game_id=g.game_id
                 WHERE g.game_id=%s GROUP BY g.game_id,g.game_date,g.opponent''',(game_id,))
             return cursor.fetchone()
 
 def migrate(config: Config):
+    if config.postgres_url:return initialize(config)
     with connect(config) as connection:
         with connection.cursor() as cursor:
             cursor.execute('SHOW COLUMNS FROM players')
@@ -124,14 +171,14 @@ def import_roster(config: Config, rows, *, apply=False):
     changes=[]
     with connect(config) as connection:
         try:
-            connection.begin()
+            begin(connection,config)
             with connection.cursor() as cursor:
                 for row in sorted(rows,key=lambda r:r['player_id']):
                     if row['player_id']=='P_GUEST':raise ValueError('Guest identity cannot be imported as a university player')
                     cursor.execute('SELECT * FROM players WHERE player_id=%s FOR UPDATE',(row['player_id'],));old=cursor.fetchone()
                     changes.append(dict(player_id=row['player_id'],action='add' if old is None else 'update' if any(old[f]!=row[f] for f in fields) else 'unchanged',before={f:old[f] for f in fields} if old else None,after={f:row[f] for f in fields}))
                     if apply:
-                        cursor.execute('INSERT INTO players (player_id,player_name,jersey_number,enrollment_year,status_override,roster_managed) VALUES (%s,%s,%s,%s,%s,TRUE) ON DUPLICATE KEY UPDATE player_name=%s,jersey_number=%s,enrollment_year=%s,status_override=%s,roster_managed=TRUE',tuple(row[f] for f in ('player_id',)+fields)+tuple(row[f] for f in fields))
+                        cursor.execute('INSERT INTO players (player_id,player_name,jersey_number,enrollment_year,status_override,roster_managed) VALUES (%s,%s,%s,%s,%s,TRUE)'+upsert(config,'player_id', 'player_name=%s,jersey_number=%s,enrollment_year=%s,status_override=%s,roster_managed=TRUE'),tuple(row[f] for f in ('player_id',)+fields)+tuple(row[f] for f in fields))
             if apply:connection.commit()
             else:connection.rollback()
         except Exception:connection.rollback();raise
@@ -143,9 +190,9 @@ def import_participation(config: Config, rows):
     digest=hashlib.sha256(json.dumps(sorted(rows,key=lambda r:r['player_id']),sort_keys=True,default=str,separators=(',',':')).encode()).hexdigest()
     with connect(config) as connection:
         try:
-            connection.begin()
+            begin(connection,config)
             with connection.cursor() as cursor:
-                cursor.execute('INSERT INTO games (game_id,game_date,opponent) VALUES (%s,%s,%s) ON DUPLICATE KEY UPDATE game_id=game_id',tuple(first[k] for k in ('game_id','game_date','opponent')))
+                cursor.execute('INSERT INTO games (game_id,game_date,opponent) VALUES (%s,%s,%s)'+upsert(config,'game_id'),tuple(first[k] for k in ('game_id','game_date','opponent')))
                 cursor.execute('SELECT * FROM games WHERE game_id=%s FOR UPDATE',(first['game_id'],));game=cursor.fetchone()
                 if game['game_date']!=first['game_date'] or game['opponent']!=first['opponent']:raise ImportConflict('Game date/opponent differs; entire import rolled back.')
                 cursor.execute('SELECT * FROM participation_snapshots WHERE game_id=%s',(first['game_id'],));old=cursor.fetchone()
@@ -157,11 +204,11 @@ def import_participation(config: Config, rows):
                 for row in rows:
                     guest=row['player_id']=='P_GUEST'
                     if guest and (row['player_name']!='Guest Player' or row['jersey_number']!=0):raise ValueError('Guest identity must be anonymous')
-                    cursor.execute('INSERT INTO players (player_id,player_name,jersey_number,is_guest) VALUES (%s,%s,%s,%s) ON DUPLICATE KEY UPDATE player_id=player_id',(row['player_id'],row['player_name'],row['jersey_number'],guest))
+                    cursor.execute('INSERT INTO players (player_id,player_name,jersey_number,is_guest) VALUES (%s,%s,%s,%s)'+upsert(config,'player_id'),(row['player_id'],row['player_name'],row['jersey_number'],guest))
                 cursor.execute('DELETE FROM game_participation WHERE game_id=%s',(first['game_id'],))
                 fields=('game_id','player_id','player_name','jersey_number','designated_count','starter_count','played_count','played_ms')
                 for row in rows:cursor.execute('INSERT INTO game_participation ('+','.join(fields)+') VALUES ('+','.join(['%s']*len(fields))+')',tuple(row[k] for k in fields))
-                cursor.execute('INSERT INTO participation_snapshots (game_id,revision,coverage,content_hash) VALUES (%s,%s,%s,%s) ON DUPLICATE KEY UPDATE revision=%s,coverage=%s,content_hash=%s',(first['game_id'],first['revision'],first['coverage'],digest,first['revision'],first['coverage'],digest))
+                cursor.execute('INSERT INTO participation_snapshots (game_id,revision,coverage,content_hash) VALUES (%s,%s,%s,%s)'+upsert(config,'game_id', 'revision=%s,coverage=%s,content_hash=%s'),(first['game_id'],first['revision'],first['coverage'],digest,first['revision'],first['coverage'],digest))
             connection.commit()
         except Exception:connection.rollback();raise
     return 'updated'
