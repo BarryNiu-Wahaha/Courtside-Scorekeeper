@@ -34,6 +34,12 @@ class ImportResult:
     unchanged: int
     stale_voids: int
 
+def postgres_url_from_env():
+    import os
+    # Neon supplies both endpoints. Session advisory locks need a direct connection.
+    return os.environ.get('DATABASE_URL_UNPOOLED', os.environ.get('DATABASE_URL'))
+
+
 def postgres_config(url):
     from psycopg.conninfo import conninfo_to_dict
     if not url.startswith(('postgresql://','postgres://')):

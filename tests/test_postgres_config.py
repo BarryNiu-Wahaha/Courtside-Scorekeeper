@@ -25,6 +25,13 @@ class PostgresConfigTests(unittest.TestCase):
             self.assertEqual(main(['init-db', '--host=localhost']), 2)
             connect.assert_not_called()
 
+    def test_neon_env_selects_direct_connection_for_publication(self):
+        values = {'DATABASE_URL': 'postgresql://ep-test-pooler.example/neondb',
+                  'DATABASE_URL_UNPOOLED': 'postgresql://ep-test.example/neondb'}
+        with patch.dict(os.environ, values, clear=True):
+            config = SQLRepository.from_env().config
+        self.assertEqual(config.host, 'ep-test.example')
+
     def test_bad_urls_never_fall_back_to_mysql(self):
         for value in ('', 'mysql://example/db', 'postgresql://ep-x-pooler.example/db',
                       'postgresql://localhost/db?hostaddr=192.0.2.1'):

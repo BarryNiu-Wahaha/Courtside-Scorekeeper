@@ -67,7 +67,7 @@ flowchart TB
     Mongo --> Reports["Admin-only activity reports"]
 ```
 
-The API and importer use PostgreSQL when `DATABASE_URL` is set. The MySQL backend remains available for existing installations. See [PostgreSQL migration and rollback](docs/postgresql.md). Each play has a composite `(game_id, event_id)` key; participation records track each player's appearance and minutes, and lineup snapshots support historical plus/minus. See the [core schema](sql/schema.sql) and [remote extensions](sql/remote.sql).
+The API and importer use PostgreSQL when `DATABASE_URL_UNPOOLED` or `DATABASE_URL` is set. The MySQL backend remains available for existing installations. See [PostgreSQL migration and rollback](docs/postgresql.md). Each play has a composite `(game_id, event_id)` key; participation records track each player's appearance and minutes, and lineup snapshots support historical plus/minus. See the [core schema](sql/schema.sql) and [remote extensions](sql/remote.sql).
 
 The public dashboard reads a static JSON snapshot, keeping public reads independent of backend availability. MongoDB stores optional usage events separately, with its own retention policy. Visitor reports are accessible only through authenticated admin endpoints.
 

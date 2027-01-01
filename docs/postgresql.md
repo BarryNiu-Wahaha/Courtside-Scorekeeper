@@ -1,6 +1,10 @@
 # CourtSide on PostgreSQL
 
-The API and CSV importer use Psycopg when DATABASE_URL is present. Omitting it selects the legacy MySQL driver. MongoDB visitor activity and static dashboard hosting are unchanged.
+The API and CSV importer use Psycopg when DATABASE_URL_UNPOOLED or DATABASE_URL is present. Omitting both selects the legacy MySQL driver. MongoDB visitor activity and static dashboard hosting are unchanged.
+
+## Neon CLI environment
+
+Use the linked worktree. Neon CLI writes .env.local by default. Load this file explicitly for the process you intend to connect. For example, run `python -m flask --env-file .env.local --app scorekeeper_remote.app:create_app routes` with the app secrets configured. The API, CSV importer and transfer command prefer DATABASE_URL_UNPOOLED over DATABASE_URL to preserve session locks. On Render set DATABASE_URL to the direct URL in service secrets. Do not include secrets in Git or build output. Keep test processes separate from live credentials.
 
 ## Local checks
 

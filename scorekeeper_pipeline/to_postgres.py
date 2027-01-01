@@ -81,7 +81,7 @@ def main():
     source = db.Config(host='127.0.0.1', port=int(os.environ['MYSQL_PORT']),
                        database=os.environ['MYSQL_DATABASE'], user=os.environ['MYSQL_USER'],
                        password=os.environ['MYSQL_PASSWORD'])
-    target = db.postgres_config(os.environ['DATABASE_URL'])
+    target = db.postgres_config(db.postgres_url_from_env() or '')
     counts = transfer(source, target, json.loads(args.snapshot.read_text(encoding='utf-8-sig')),
                       apply=args.apply)
     print('Committed' if args.apply else 'Dry run rolled back', counts)

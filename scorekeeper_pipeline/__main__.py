@@ -38,11 +38,12 @@ def main(argv=None):
         from .database import Config, ImportConflict, import_batch, initialize, summary, migrate, import_roster, import_participation
         import pymysql
         import psycopg
-        if 'DATABASE_URL' in os.environ:
+        from .database import postgres_url_from_env, postgres_config
+        url=postgres_url_from_env()
+        if url is not None:
             if any(arg.split('=')[0] in ('--host','--port','--user','--database') for arg in argv):
-                raise ValueError('Unset DATABASE_URL before specifying a MySQL destination.')
-            from .database import postgres_config
-            config=postgres_config(os.environ['DATABASE_URL'])
+                raise ValueError('Unset DATABASE_URL and DATABASE_URL_UNPOOLED before specifying a MySQL destination.')
+            config=postgres_config(url)
         else:
             password=os.environ.get('MYSQL_PASSWORD')
             if password is None:

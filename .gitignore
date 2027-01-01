@@ -10,3 +10,7 @@ backups/
 .codex/
 .agents/
 *.pem
+node_modules/
+.neon
+.neon/
+.neon.*

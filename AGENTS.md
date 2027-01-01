@@ -36,4 +36,8 @@ Front.html is generated locally with node build.cjs. The November SQL backup pas
 
 ## PostgreSQL migration, 2026-12-31
 
-This worktree is feature/postgres-neon, based on local main 3d28555. See docs/postgresql.md. DATABASE_URL selects direct PostgreSQL, otherwise the MySQL path remains available. Keep backups and connection strings outside Git. Production cutover is pending.
+This worktree is feature/postgres-neon, based on local main 3d28555. See docs/postgresql.md. DATABASE_URL_UNPOOLED takes precedence over DATABASE_URL for direct PostgreSQL, otherwise the MySQL path remains available. Keep backups and connection strings outside Git. Production cutover is pending.
+
+Neon CLI linked the existing production branch locally. Use explicit environment loading from .env.local for an intended Neon session only. Do not load live credentials for tests. Local app connection and session lock verified. No Render cutover.
+
+Neon production import completed and verified on 2026-12-31. See the -07 handoff. Do not repeat the import. Render cutover remains pending.

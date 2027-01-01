@@ -79,9 +79,10 @@ class SQLRepository:
     @classmethod
     def from_env(cls):
         import os
-        from scorekeeper_pipeline.database import Config, postgres_config
-        if 'DATABASE_URL' in os.environ:
-            return cls(postgres_config(os.environ['DATABASE_URL']))
+        from scorekeeper_pipeline.database import Config, postgres_config, postgres_url_from_env
+        url=postgres_url_from_env()
+        if url is not None:
+            return cls(postgres_config(url))
         if os.getenv('MYSQL_HOST','localhost') not in ('localhost','127.0.0.1','::1') and not os.getenv('MYSQL_SSL_CA'):raise ValueError('MYSQL_SSL_CA is required for remote MySQL')
         return cls(Config(host=os.getenv('MYSQL_HOST','localhost'),port=int(os.getenv('MYSQL_PORT','3306')),user=os.getenv('MYSQL_USER','root'),password=os.getenv('MYSQL_PASSWORD',''),database=os.getenv('MYSQL_DATABASE','scorekeeper'),ssl_ca=os.getenv('MYSQL_SSL_CA') or None))
     def migrate(self):
