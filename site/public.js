@@ -216,6 +216,10 @@
       };
     }
   }
+  $('all-columns').onclick = event => {
+    const expanded = $('player-table').classList.toggle('expanded-columns');
+    event.currentTarget.setAttribute('aria-pressed', String(expanded));
+  };
   $('player-search').oninput=()=>{if(summary)renderPlayers();};
   for(const group of ['appeared','other'])$('players-'+group).onclick=()=>{playerGroup=group;if(summary)renderPlayers();};
   $('leader-total').onclick=()=>{leaderMode='total';if(summary)renderLeaders();};$('leader-average').onclick=()=>{leaderMode='average';if(summary)renderLeaders();};

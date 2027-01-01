@@ -72,6 +72,22 @@ window.fetch=async function(url,options={}){
  await send('Page.navigate',{url:base+'/admin.html'});await until("!!document.querySelector('#admin-pin')");
  await value('#admin-pin','87654321');await click('#login-form button');await until("!!document.querySelector('#admin-games button')");
  await until("!!document.querySelector('#roster-editor input')&&!document.querySelector('#save-roster').disabled");
+ for (const width of [390, 768, 1024]) {
+   await send('Emulation.setDeviceMetricsOverride', {width, height:844, deviceScaleFactor:1, mobile:false});
+   for (const section of ['games','roster','activity']) {
+     await click('[data-section="'+section+'"]');
+     assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true, section+' at '+width);
+     assert.equal(await evaluate("document.querySelector('[data-pane="+section+"]').hidden"), false);
+   }
+   await click('[data-section="games"]');
+   fs.writeFileSync(path.join(artifacts,'admin-games-'+width+'.png'), Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));
+ }
+ await value('#game-query','no matching opponent');
+ await evaluate("document.querySelector('#game-query').dispatchEvent(new Event('input'))");
+ assert.equal(await evaluate("document.querySelector('#game-count').textContent"),'0 games');
+ await value('#game-query','');
+ await evaluate("document.querySelector('#game-query').dispatchEvent(new Event('input'))");
+ await click('[data-section="roster"]');
  await evaluate("const nameInput=document.querySelector('#roster-editor input');nameInput.value='Unsaved roster edit';nameInput.dispatchEvent(new Event('input'));window.__expireRoster=true;");
  await click('#save-roster');await until("!document.querySelector('#login-form').hidden");
  await value('#admin-pin','87654321');await click('#login-form button');await until("document.querySelector('#login-form').hidden&&!document.querySelector('#save-roster').disabled");
@@ -79,6 +95,7 @@ window.fetch=async function(url,options={}){
  await click('#save-roster');await until('window.__rosterSaving===true');assert.equal(await evaluate("document.querySelector('#roster-editor input').disabled"),true);await until("!document.querySelector('#save-roster').disabled");
  assert.ok((await evaluate('window.__adminWrites[0].roster_csv')).includes('Unsaved roster edit'));
  assert.equal(await evaluate("document.querySelector('#roster-editor input').value"),'Unsaved roster edit','Admin must display the roster read back after saving');
+ await click('[data-section="games"]');
  await click('#admin-games button');await until("!document.querySelector('#editor').hidden");await value('#edit-category','friendly');await value('#edit-duration','45');await click('#edit-complete');await click('#event-editor input[type=checkbox]');await click('#save-game');await until("window.__adminWrites.length===2");
  const written=await evaluate('window.__adminWrites[1]');assert.equal(written.version,1);assert.ok(written.upload.events_csv.includes(',HOME,true'));assert.equal(await evaluate("document.querySelector('#admin-pin').value"),'');
  assert.deepEqual(written.upload.game_details,{category:'friendly',duration_ms:2700000,stats_complete:true});

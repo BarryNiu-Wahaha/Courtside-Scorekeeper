@@ -88,6 +88,10 @@ async function shot(name){fs.writeFileSync(path.join(artifacts,name+'.png'),Buff
  assert.equal(await evaluate("document.querySelector('#games').getClientRects().length"),0);
  assert.deepEqual(await evaluate("[...document.querySelectorAll('#player-table th')].filter(n=>n.getClientRects().length).map(n=>n.textContent.trim())"),['Player','GP','PPG ↓','RPG','APG']);
  assert.ok(await evaluate("document.querySelector('#player-table').scrollWidth<=document.querySelector('#player-table').clientWidth"),'phone player stats need no sideways scrolling');
+ await click('#all-columns');
+ assert.ok(await evaluate("document.querySelector('#player-table th:last-child').getClientRects().length"), 'shooting percentages available on phone');
+ assert.ok(await evaluate("document.documentElement.scrollWidth<=innerWidth"), 'wide stats scroll inside the player table');
+ await click('#all-columns');
  await change('#player-search','Marcus','input');await click('.main-nav a[href="#games"]');await click('.main-nav a[href="#players"]');
  assert.equal(await evaluate("document.querySelector('#player-search').value"),'Marcus','tab navigation retains search');
  await change('#player-search','','input');await shot('dashboard-phone-players');

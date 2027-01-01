@@ -12,7 +12,38 @@ function select(options,value,change){const n=el('select');for(const [v,label] o
 function table(headers,rows){const t=el('table');t.className='edit-table';const h=el('tr');headers.forEach(x=>h.append(el('th',x)));const head=el('thead');head.append(h);t.append(head);const b=el('tbody');for(const cells of rows){const row=el('tr');for(const value of cells){const c=el('td');c.append(value instanceof Node?value:document.createTextNode(String(value??'')));row.append(c);}b.append(row);}t.append(b);return t;}
 async function run(action){if(busy)return;busy=true;const controls=[...document.querySelectorAll('button,input,select')].map(n=>[n,n.disabled]);controls.forEach(([n])=>n.disabled=true);try{await action();}catch(e){notice(e.message,true);if(e.status===401){visitorPanel?.destroy();visitorPanel=null;$('admin-workspace').hidden=true;$('login-form').hidden=false;$('admin-pin').focus();}}finally{busy=false;controls.forEach(([n,disabled])=>n.disabled=disabled);}}
 function showPublication(p){const state=typeof p==='string'?p:p?.publication||p?.state||p?.status;$('publication').textContent=state==='published'?'Public statistics are up to date.':'Public statistics are awaiting publication. Use Publish latest statistics to retry.';}
-async function loadGames(){const data=await client.request('/api/admin/games');showPublication(data.publication);$('admin-games').replaceChildren(table(['Date','Opponent','State','Actions'],data.games.map(g=>{const actions=el('div');actions.className='actions';const edit=el('button','Edit');edit.onclick=()=>run(()=>openGame(g.game_id));const toggle=el('button',g.deleted?'Restore':'Delete');toggle.className=g.deleted?'secondary':'danger';toggle.onclick=()=>{if(!confirm((g.deleted?'Restore':'Delete')+' game vs '+g.opponent+' on '+g.game_date+'?'))return;run(async()=>{const response=await client.request('/api/admin/games/'+encodeURIComponent(g.game_id)+(g.deleted?'/restore':'/delete'),'POST',{version:g.version});notice((g.deleted?'Game restored.':'Game deleted from the official record.')+' Publication: '+response.publication);if(detail?.game_id===g.game_id){detail=null;$('editor').hidden=true;}await loadGames();});};actions.append(edit,toggle);return [g.game_date,g.opponent,g.deleted?'Deleted':'Active',actions];})));}
+let games = [];
+function selectSection(section) {
+  for (const button of document.querySelectorAll('[data-section]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.section === section));
+  }
+  for (const pane of document.querySelectorAll('[data-pane]')) {
+    pane.hidden = pane.dataset.pane !== section;
+  }
+}
+for (const button of document.querySelectorAll('[data-section]')) {
+  button.onclick = () => selectSection(button.dataset.section);
+}
+$('game-query').oninput = renderGames;
+$('game-state').onchange = renderGames;
+async function loadGames(){const data=await client.request('/api/admin/games');showPublication(data.publication);
+  games = data.games;
+  renderGames();
+}
+function renderGames() {
+  const query = $('game-query').value.trim().toLowerCase();
+  const state = $('game-state').value;
+  const matches = games.filter(game => {
+    const status = game.deleted ? 'deleted' : 'active';
+    const label = [game.opponent, game.game_date].join(' ').toLowerCase();
+    return (state === 'all' || status === state) && label.includes(query);
+  });
+  $('game-count').textContent = matches.length + (matches.length === 1 ? ' game' : ' games');
+  if (!matches.length) {
+    $('admin-games').textContent = games.length ? 'No matching games. Change the search or status.' : 'No games recorded.';
+    return;
+  }
+  $('admin-games').replaceChildren(table(['Date','Opponent','State','Actions'],matches.map(g=>{const actions=el('div');actions.className='actions';const edit=el('button','Edit');edit.onclick=()=>run(()=>openGame(g.game_id));const toggle=el('button',g.deleted?'Restore':'Delete');toggle.className=g.deleted?'secondary':'danger';toggle.onclick=()=>{if(!confirm((g.deleted?'Restore':'Delete')+' game vs '+g.opponent+' on '+g.game_date+'?'))return;run(async()=>{const response=await client.request('/api/admin/games/'+encodeURIComponent(g.game_id)+(g.deleted?'/restore':'/delete'),'POST',{version:g.version});notice((g.deleted?'Game restored.':'Game deleted from the official record.')+' Publication: '+response.publication);if(detail?.game_id===g.game_id){detail=null;$('editor').hidden=true;}await loadGames();});};actions.append(edit,toggle);return [g.game_date,g.opponent,g.deleted?'Deleted':'Active',actions];})));}
 async function loadRoster(){const data=await client.request('/api/admin/roster');roster=data.players;rosterLoaded=true;renderRoster();}
 function renderRoster(){$('roster-editor').replaceChildren(table(['Player ID','Name','Jersey','Enrollment year','Status override'],roster.map(p=>[p.player_id,input(p.player_name,'text',v=>p.player_name=v),input(p.jersey_number,'number',v=>p.jersey_number=v),input(p.enrollment_year,'number',v=>p.enrollment_year=v),select([['','Automatic'],['Astudent','Student'],['graduated','Graduated']],p.status_override||'',v=>p.status_override=v)])));}
 async function openGame(id){if(detail&&!confirm('Discard the current unsaved game edits?'))return;detail=await client.request('/api/admin/games/'+encodeURIComponent(id));eventCSV=R.parseCSV(detail.upload.events_csv);partCSV=R.parseCSV(detail.upload.participation_csv);const metadata=partCSV.rows[0]||eventCSV.rows[0]||detail;const gd=detail.upload.game_details||{};$('edit-category').value=gd.category||'';$('edit-duration').value=gd.duration_ms==null?'':gd.duration_ms/60000;$('edit-complete').checked=gd.stats_complete===true;$('edit-date').value=metadata.game_date||'';$('edit-opponent').value=metadata.opponent||'';$('legacy-participation-note').hidden=partCSV.rows.length>0;$('editor-title').textContent='Edit '+detail.game_id+ (detail.deleted?' (deleted)':'');$('editor').hidden=false;renderEvents();renderParticipation();$('editor').scrollIntoView({behavior:'smooth'});}
@@ -21,7 +52,7 @@ function setPlayer(row,id){const p=partCSV.rows.find(p=>p.player_id===id);row.pl
 function renderEvents(){$('event-editor').replaceChildren(table(['ID','Side','Player','Period','Clock','Event','Voided'],eventCSV.rows.map(r=>{const side=select([['HOME','Our team'],['AWAY','Opponent']],r.team_side,v=>{r.team_side=v;setPlayer(r,v==='HOME'?partCSV.rows[0].player_id:'');renderEvents();});side.disabled=!partCSV.rows.length;const player=select([['','Opponent'],...(!partCSV.rows.length&&r.player_id?[[r.player_id,r.player_name]]:[]),...partCSV.rows.map(p=>[p.player_id,p.player_name+' #'+p.jersey_number])],r.player_id,v=>setPlayer(r,v));player.className='player-select';player.disabled=r.team_side==='AWAY'||!partCSV.rows.length;if(r.team_side==='HOME')player.querySelector('option').disabled=true;const type=select(types.map(t=>[t,t]),r.event_type,v=>{r.event_type=v;r.points_value=({'2PT_MADE':2,'3PT_MADE':3,FT_MADE:1})[v]||0;});const voided=input('','checkbox',v=>r.is_voided=String(v));voided.checked=r.is_voided==='true';voided.setAttribute('aria-label','Void event '+r.event_id);return [r.event_id,side,player,input(r.quarter,'text',v=>r.quarter=v),input(r.game_clock,'text',v=>r.game_clock=v),type,voided];})));}
 function renderParticipation(){$('participation-editor').replaceChildren(table(['Player','Designated','Starters','Played','Minutes'],partCSV.rows.map(r=>[r.player_name,input(r.designated_count,'number',v=>r.designated_count=v),input(r.starter_count,'number',v=>r.starter_count=v),input(r.played_count,'number',v=>r.played_count=v),(()=>{const n=input(Number(r.played_ms)/60000,'number',v=>r.played_ms=String(Math.round(Number(v)*60000)));n.step='any';n.min='0';return n;})()])));}
 $('login-form').onsubmit=e=>{e.preventDefault();run(async()=>{if(!client)client=new R.Client(COURTSIDE_CONFIG.apiBase);const pin=$('admin-pin').value;$('admin-pin').value='';await client.login(pin,'admin');$('login-form').hidden=true;$('admin-workspace').hidden=false;notice('Admin unlocked.');visitorPanel?.destroy();visitorPanel=globalThis.CourtSideVisitorAdmin?.mount($('visitor-activity'),{request:path=>client.request(path),resolvePlayer:id=>roster.find(p=>p.player_id===id)?.player_name||visitorLabels.roster.find(p=>p.player_id===id)?.player_name||id,resolveGame:id=>{const g=visitorLabels.games.find(g=>g.game_id===id);return g?g.game_date+' vs '+g.opponent:id;}});if(!detail)await loadGames();if(!rosterLoaded)await loadRoster();});};
-$('logout').onclick=()=>{if(!confirm('Discard unsaved edits and lock admin?'))return;visitorPanel?.destroy();visitorPanel=null;if(client)client.token=null;detail=null;rosterLoaded=false;$('editor').hidden=true;$('admin-workspace').hidden=true;$('login-form').hidden=false;notice('Admin locked.');};
+$('logout').onclick=()=>{if(!confirm('Discard unsaved edits and lock admin?'))return;visitorPanel?.destroy();visitorPanel=null;if(client)client.token=null;detail=null;rosterLoaded=false;selectSection('games');$('game-query').value='';$('game-state').value='all';$('editor').hidden=true;$('admin-workspace').hidden=true;$('login-form').hidden=false;notice('Admin locked.');};
 $('refresh').onclick=()=>run(loadGames);
 $('publish').onclick=()=>run(async()=>{notice('Publishing latest results…');const result=await client.request('/api/admin/publish','POST',{});showPublication(result.publication??result);notice('Publication: '+(result.publication||result.status||'complete'));});
 $('cancel-edit').onclick=()=>{if(confirm('Close this editor and discard unsaved changes?')){detail=null;$('editor').hidden=true;}};

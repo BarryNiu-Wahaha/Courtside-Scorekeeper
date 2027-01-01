@@ -50,3 +50,15 @@ html[data-input=keyboard] button{transition:none}html[data-input=keyboard] butto
 .visitor-notice{padding:12px 20px;font:12px/1.5 system-ui;color:#475569;background:#f1f5f9;text-align:center}.visitor-notice button{font:inherit;text-decoration:underline;cursor:pointer;padding:6px 10px;color:inherit;background:transparent;border:0}
 
 .scoreboard .text-button{color:#d6f3da}
+
+/* Preserve room for the next play on a tablet in landscape. */
+@media (min-width: 701px) and (max-width: 1366px) {
+  .topbar { height: 60px; }
+  .scoreboard { min-height: 144px; padding-block: 12px; }
+  .live-grid { gap: 8px; }
+  .actions-panel { padding: 12px; }
+}
+.panel, .scoreboard { border-radius: 5px; }
+@media (pointer: coarse) {
+  .stat-button, .player-card, .workspace-tools button { min-height: 44px; }
+}

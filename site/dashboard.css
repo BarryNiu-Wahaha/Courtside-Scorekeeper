@@ -282,3 +282,30 @@ body:has(dialog[open]){overflow:hidden}
 @media(prefers-contrast:more){:root{--muted:#34445a;--line:#8796aa}.panel,.summary-card,.leader-card{border-color:var(--line)}}
 
 .visitor-notice{padding:12px 20px;font:12px/1.5 system-ui;color:#475569;background:#f1f5f9;text-align:center}.visitor-notice button{font:inherit;text-decoration:underline;cursor:pointer;padding:6px 10px;color:inherit;background:transparent;border:0}
+
+/* Season tables and compact section headers. */
+.dashboard-heading { border-bottom: 3px solid var(--navy); }
+.hero h1 { font: 750 clamp(1.65rem, 3vw, 2.75rem)/1.08 system-ui, sans-serif; letter-spacing: -.04em; }
+.section-heading { background: #eaf0eb; border-top: 2px solid #436657; padding: 7px 10px; }
+.section-heading h2 { font-size: 1rem; }
+.summary-grid, .leader-grid { gap: 1px; border: 1px solid var(--line); background: var(--line); }
+.summary-card, .leader-card { border: 0; border-radius: 0; padding: 8px 10px; }
+.panel, .latest-game { border-radius: 4px; }
+#player-table thead th, dialog thead th { background: #eaf0eb; }
+#player-table tbody tr:nth-child(even) td, dialog tbody tr:nth-child(even) td { background: #f5f7f4; }
+#player-table td, dialog td { font-variant-numeric: tabular-nums; }
+@media (min-width: 701px) {
+  .header-inner { min-height: 52px; }
+  .hero { margin-block: 6px; }
+  .panel { padding: 12px; }
+  #player-table td, #player-table th { padding-block: 5px; }
+}
+#all-columns { display: none; }
+@media (max-width: 700px) {
+  #all-columns { display: inline-block; margin-block: 5px; min-height: 44px; }
+  #all-columns[aria-pressed=true] { background: var(--navy); color: white; }
+  #player-table.expanded-columns { overflow-x: auto; }
+  #player-table.expanded-columns table { table-layout: auto; min-width: 52rem; }
+  #player-table.expanded-columns :is(th,td):nth-child(n) { display: table-cell; width: auto; }
+  #player-table.expanded-columns :is(th,td):first-child { position: sticky; left: 0; width: 9rem; }
+}
