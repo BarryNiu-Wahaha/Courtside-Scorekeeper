@@ -1,4 +1,3 @@
-"""MySQL persistence. All event changes for one file commit or roll back together."""
 from dataclasses import dataclass, field
 from pathlib import Path
 import re
@@ -6,10 +5,10 @@ import hashlib
 import json
 import pymysql
 from pymysql.cursors import DictCursor
-from .validation import Batch
+from .validation import Batch, COLUMNS
 
 class ImportConflict(ValueError):
-    """Stored immutable game/event data disagrees with a supplied export."""
+    pass
 
 @dataclass(frozen=True)
 class Config:
@@ -42,7 +41,6 @@ def connect(config: Config, *, with_database=True):
         init_command="SET SESSION sql_mode='STRICT_ALL_TABLES,NO_ZERO_DATE,NO_ZERO_IN_DATE,ERROR_FOR_DIVISION_BY_ZERO'")
 
 def initialize(config: Config):
-    """Non-destructive DDL setup. DDL commits in MySQL; imports use separate transactions."""
     schema=(Path(__file__).resolve().parents[1]/'sql'/'schema.sql').read_text(encoding='utf-8')
     schema='\n'.join(line for line in schema.splitlines() if not line.lstrip().startswith('--'))
     schema=schema.replace('`scorekeeper`',f'`{config.database}`')
@@ -52,7 +50,7 @@ def initialize(config: Config):
                 if statement.strip():cursor.execute(statement)
         connection.commit()
 
-EVENT_FIELDS=('game_id','event_id','player_id','player_name','jersey_number','quarter','game_clock','event_type','points_value','recorded_at','team_side','is_voided')
+EVENT_FIELDS = tuple(field for field in COLUMNS if field not in ('game_date', 'opponent'))
 IMMUTABLE_FIELDS=EVENT_FIELDS[:-1]
 
 def import_batch(config: Config, batch: Batch) -> ImportResult:
@@ -63,7 +61,7 @@ def import_batch(config: Config, batch: Batch) -> ImportResult:
         try:
             connection.begin()
             with connection.cursor() as cursor:
-                # This no-op duplicate update serializes imports for the same game before comparing metadata.
+                # Serialize concurrent imports of one game.
                 cursor.execute('INSERT INTO games (game_id,game_date,opponent) VALUES (%s,%s,%s) ON DUPLICATE KEY UPDATE game_id=game_id', (first.game_id,first.game_date,first.opponent))
                 cursor.execute('SELECT * FROM games WHERE game_id=%s FOR UPDATE',(first.game_id,));game=cursor.fetchone()
                 if game['game_date']!=first.game_date or game['opponent']!=first.opponent:
@@ -75,7 +73,6 @@ def import_batch(config: Config, batch: Batch) -> ImportResult:
                     if old:
                         differences=[name for name in IMMUTABLE_FIELDS if old[name]!=getattr(event,name)]
                         if differences:raise ImportConflict(f'CSV line {event.source_line}, event {event.event_id}: immutable fields differ ({", ".join(differences)}). Entire import rolled back.')
-                # Player names in events remain snapshots. The lookup table uses the latest observed timestamp.
                 latest={}
                 for event in batch.events:
                     if event.player_id and (event.player_id not in latest or (event.recorded_at,event.event_id)>(latest[event.player_id].recorded_at,latest[event.player_id].event_id)):
@@ -111,7 +108,6 @@ def summary(config: Config, game_id: str):
             return cursor.fetchone()
 
 def migrate(config: Config):
-    """Idempotent additive upgrade; MySQL DDL commits each statement."""
     with connect(config) as connection:
         with connection.cursor() as cursor:
             cursor.execute('SHOW COLUMNS FROM players')
@@ -123,7 +119,6 @@ def migrate(config: Config):
     initialize(config)
 
 def import_roster(config: Config, rows, *, apply=False):
-    """Preview by default. Explicit apply atomically upserts all supplied players."""
     if not rows:raise ValueError('Empty roster')
     fields=('player_name','jersey_number','enrollment_year','status_override')
     changes=[]
@@ -143,7 +138,6 @@ def import_roster(config: Config, rows, *, apply=False):
     return changes
 
 def import_participation(config: Config, rows):
-    """One locked game snapshot, with stale/equal-conflicting revision rejection."""
     if not rows:raise ValueError('Empty participation snapshot')
     first=rows[0]
     digest=hashlib.sha256(json.dumps(sorted(rows,key=lambda r:r['player_id']),sort_keys=True,default=str,separators=(',',':')).encode()).hexdigest()

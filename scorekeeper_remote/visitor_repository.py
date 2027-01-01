@@ -1,4 +1,3 @@
-"""Analytics storage isolated from all basketball persistence."""
 import base64
 import json
 import os
@@ -142,7 +141,6 @@ class MongoVisitorRepository:
                 {'$facet':{'visits':[{'$count':'n'}], 'devices':count_group('$device'),'browsers':count_group('$browser'),
                     'daily':[{'$group':{'_id':{'$dateToString':{'format':'%Y-%m-%d','date':'$date','timezone':'UTC'}},'visits':{'$sum':1}}},{'$sort':{'_id':1}},{'$project':{'_id':0,'date':'$_id','visits':1}}]}}]
         }
-        # MongoDB does not permit a facet nested inside another facet.
         session_pipeline=facets.pop('sessions')
         result=self._aggregate([{'$match':self._match(start,end)},{'$facet':facets}])[0]
         sessions=self._aggregate([{'$match':self._match(start,end)}]+session_pipeline)[0]

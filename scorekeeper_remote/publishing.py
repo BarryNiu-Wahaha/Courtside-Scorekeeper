@@ -1,4 +1,3 @@
-"""Publish a public, allowlisted static artifact. No database or credentials in files."""
 import json
 import os
 from pathlib import Path
@@ -55,7 +54,10 @@ def build_artifact(root, destination, snapshot, api_base, visitor_tracking=False
     shutil.copyfile(root/"src"/"remote.js", destination/"remote.js")
     config = "globalThis.COURTSIDE_CONFIG = " + json.dumps({"apiBase":api_base,"visitorTrackingEnabled":visitor_tracking is True}).replace("<", "\\u003c") + ";"
     (destination/"config.js").write_text(config+"\n", encoding="utf-8")
-    frontend = (root/"Front.html").read_text(encoding="utf-8")
+    standalone = root / "Front.html"
+    if not standalone.is_file():
+        subprocess.run(["node", "build.cjs"], cwd=root, check=True)
+    frontend = standalone.read_text(encoding="utf-8")
     frontend = frontend.replace("<script>", '<script src="config.js"></script><script src="visitor-tracking.js"></script><script>'+config+"\n", 1)
     (destination/"Front.html").write_text(frontend, encoding="utf-8")
     (destination/"data").mkdir(exist_ok=True)
@@ -89,7 +91,6 @@ class CloudflarePublisher:
         with tempfile.TemporaryDirectory(prefix="courtside-publish-") as directory:
             build_artifact(self.root, Path(directory), snapshot, self.api_base, self.visitor_tracking)
             command = [self.executable,"pages","deploy",directory,"--project-name",self.project,"--branch","main","--commit-dirty=true"]
-            # Restrict child environment to runtime needs and deployment credentials.
             env = {key:value for key,value in os.environ.items() if key.upper() in
                    {"PATH","SYSTEMROOT","WINDIR","TEMP","TMP","HOME","USERPROFILE","APPDATA","LOCALAPPDATA","SSL_CERT_FILE","SSL_CERT_DIR"}}
             env.update(CLOUDFLARE_ACCOUNT_ID=self.account,CLOUDFLARE_API_TOKEN=self.token,CI="true",WRANGLER_SEND_METRICS="false")

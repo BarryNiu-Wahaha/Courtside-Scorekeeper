@@ -1,4 +1,3 @@
-"""Historical on-court identities and derived plus-minus, independent of clock speed."""
 from collections import Counter
 from scorekeeper_pipeline.validation import ValidationError
 

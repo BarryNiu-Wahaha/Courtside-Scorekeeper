@@ -1,4 +1,3 @@
-"""Validate a whole CSV before any database connection or mutation."""
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 import csv
@@ -10,7 +9,7 @@ COLUMNS = ('game_id','event_id','game_date','opponent','player_id','player_name'
 POINTS = {'2PT_MADE':2,'2PT_MISSED':0,'3PT_MADE':3,'3PT_MISSED':0,'FT_MADE':1,'FT_MISSED':0,'OFF_REBOUND':0,'DEF_REBOUND':0,'ASSIST':0,'STEAL':0,'BLOCK':0,'TURNOVER':0,'FOUL':0}
 
 class ValidationError(ValueError):
-    """An input file is invalid and must not be imported."""
+    pass
 
 @dataclass(frozen=True)
 class Event:
@@ -25,7 +24,7 @@ class Event:
     game_clock: str
     event_type: str
     points_value: int
-    recorded_at: datetime  # UTC, naive for MySQL DATETIME(6)
+    recorded_at: datetime
     team_side: str
     is_voided: bool
     source_line: int
@@ -82,7 +81,6 @@ def _event(row, line):
     return Event(row['game_id'],event_id,game_date,opponent,player_id,player_name,jersey,row['quarter'],row['game_clock'],row['event_type'],points,timestamp,row['team_side'],row['is_voided']=='true',line)
 
 def read_csv(path: str | Path) -> Batch:
-    """Read one game export, collect validation errors, and return a typed batch."""
     path=Path(path)
     if path.stat().st_size>20*1024*1024:
         raise ValidationError('File exceeds the 20 MB limit for a single game.')

@@ -1,4 +1,3 @@
-"""Run explicitly to prepare the optional analytics database; never prints secrets."""
 from .visitor_repository import MongoVisitorRepository
 
 def main():

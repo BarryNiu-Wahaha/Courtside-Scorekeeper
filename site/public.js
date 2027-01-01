@@ -17,7 +17,6 @@
   document.addEventListener('pointerdown',()=>{pointerAction=true;},{capture:true});
   document.addEventListener('keydown',()=>{pointerAction=false;},{capture:true});
   function animateIn(node,kind='panel'){
-    // A dialog can reopen before the browser dispatches its previous close event.
     node.getAnimations?.().forEach(animation=>animation.cancel());
     if(!pointerAction||reducedMotion.matches||!node.animate)return;
     if(!node.getClientRects().length && node.isConnected)return;

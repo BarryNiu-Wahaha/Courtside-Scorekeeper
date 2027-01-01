@@ -31,3 +31,5 @@ Dashboard and scorekeeper UI refresh on main. See document/handoffs/2026-12-27-s
 ## 2026-12-31
 
 Use .agents/skills/create-verification-skill/SKILL.md for release checks. Chrome and Edge passed the dashboard regression for rapid reopening and reduced motion. See document/handoffs/2026-12-31-session-handoff-02.md for database coverage and outstanding device checks.
+
+Front.html is generated locally with node build.cjs. The November SQL backup passed isolated restore and public snapshot comparison. The old database endpoint failed DNS resolution. See document/handoffs/2026-12-31-session-handoff-03.md before migration.

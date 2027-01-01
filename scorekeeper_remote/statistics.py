@@ -1,5 +1,4 @@
 from datetime import datetime, timezone
-from scorekeeper_pipeline.validation import POINTS
 from .lineups import calculate_plus_minus
 
 STAT_KEYS = ('points','fgm','fga','threeMade','threeAttempts','ftm','fta','offensive','defensive','rebounds','assists','steals','blocks','turnovers','fouls')
@@ -22,7 +21,7 @@ def build_snapshot(revision, roster, games):
         if game.get('deleted'): continue
         totals={}
         for p in game['participation']:
-            totals[p['player_id']]={'player_id':p['player_id'],'player_name':'Guest Player' if p['player_id']=='P_GUEST' else p['player_name'],'jersey_number':p['jersey_number'],'played_ms':p['played_ms'],'played_count':p['played_count'],'starter_count':p['starter_count'],'designated_count':p['designated_count'],'stats':{k:0 for k in ('points','fgm','fga','threeMade','threeAttempts','ftm','fta','offensive','defensive','rebounds','assists','steals','blocks','turnovers','fouls')}}
+            totals[p['player_id']]={'player_id':p['player_id'],'player_name':'Guest Player' if p['player_id']=='P_GUEST' else p['player_name'],'jersey_number':p['jersey_number'],'played_ms':p['played_ms'],'played_count':p['played_count'],'starter_count':p['starter_count'],'designated_count':p['designated_count'],'stats':dict.fromkeys(STAT_KEYS, 0)}
         home_stats=dict.fromkeys(STAT_KEYS,0); away_stats=dict.fromkeys(STAT_KEYS,0)
         for e in game['events']:
             if e.is_voided: continue

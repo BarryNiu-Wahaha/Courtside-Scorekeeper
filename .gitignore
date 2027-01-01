@@ -1,4 +1,5 @@
 tests/artifacts/
+/Front.html
 __pycache__/
 *.pyc
 .env

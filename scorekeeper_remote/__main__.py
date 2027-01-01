@@ -1,4 +1,3 @@
-"""Explicit additive schema migration and legacy adoption."""
 import argparse
 from .repository import MySQLRepository
 

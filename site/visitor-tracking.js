@@ -52,7 +52,7 @@
         if(now()>=expiry){identity();enqueue('page_view',{});}
         else if(now()-lastAction>=1800000){session=uuid();enqueue('page_view',{});}
         lastAction=now();enqueue(event,properties);
-      }catch{} // Optional analytics must never interrupt the action being recorded.
+      }catch{}
     }
     async function flush(exit=false){
       if(!active||controller||mono()<retryAt)return;
@@ -77,11 +77,9 @@
     }
     function engagement(){
       accrue();
-      // Input accrues duration; only scheduled/lifecycle flushes create records.
       while(activeMilliseconds>=1){const amount=Math.min(15000,Math.floor(activeMilliseconds));activeMilliseconds-=amount;try{enqueue('engagement',{active_ms:amount});}catch{}}
     }
     function input(){
-      // Finish the preceding window before marking new input, avoiding credit for idle time.
       accrue();
       if(now()>=expiry){activeMilliseconds=0;identity();enqueue('page_view',{});}
       else if(now()-lastAction>=1800000){engagement();session=uuid();enqueue('page_view',{});}
@@ -89,7 +87,6 @@
       lastAction=now();
     }
     function visibility(){
-      // Account for the interval under the previous visibility state first.
       accrue();visible=doc.visibilityState==='visible';
       if(!visible){engagement();flush(true);}
     }

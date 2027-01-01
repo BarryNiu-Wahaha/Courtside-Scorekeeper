@@ -44,7 +44,6 @@
         add(total.stats,p.stats);total.games.push({game:g,player:p});
       }
     }
-    // Team scores are authoritative, including older snapshots with partial player coverage.
     home.points=points;away.points=allowed;
     for(const p of players.values()){p.averages=Object.fromEntries(keys.map(k=>[k,ratio(p.stats[k],p.appearances)]));p.shooting=shooting(p.stats);}
     const off=ratio(offPoints,possessions,100),def=ratio(defPoints,possessions,100);

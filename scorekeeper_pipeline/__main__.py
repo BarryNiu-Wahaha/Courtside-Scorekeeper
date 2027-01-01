@@ -1,4 +1,3 @@
-"""Run with: conda run --no-capture-output -n msba python -m scorekeeper_pipeline ..."""
 import argparse
 import getpass
 import json
@@ -28,7 +27,6 @@ def parser():
 def main(argv=None):
     args=parser().parse_args(argv)
     try:
-        # A malformed file never reaches credentials, the database, or schema initialization.
         batch=read_csv(args.file) if args.command in ('validate','import') else None
         rows=read_roster(args.file) if args.command in ('validate-roster','import-roster') else read_participation(args.file) if args.command in ('validate-participation','import-participation') else None
         if args.command in ('validate-roster','validate-participation'):

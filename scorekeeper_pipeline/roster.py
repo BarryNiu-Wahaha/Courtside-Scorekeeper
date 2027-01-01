@@ -1,4 +1,3 @@
-"""Separate, fully validated roster and game participation CSV contracts."""
 import csv
 from datetime import date
 from pathlib import Path

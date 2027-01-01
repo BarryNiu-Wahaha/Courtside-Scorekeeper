@@ -1,4 +1,4 @@
-﻿import copy
+import copy
 import hashlib
 import json
 import threading
@@ -257,8 +257,6 @@ class MySQLRepository:
             if connection is None:c.close()
 
     def publish(self,publisher):
-        # The dedicated connection owns the advisory lock across deployment, but
-        # holds no row locks while the network operation runs.
         with self.D.connect(self.config) as c:
             lock_name='scorekeeper-publish-'+hashlib.sha256(self.config.database.encode()).hexdigest()[:32]
             acquired=False

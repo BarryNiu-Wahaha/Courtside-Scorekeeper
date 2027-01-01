@@ -1,4 +1,3 @@
-"""Optional analytics endpoints. No dependency on basketball persistence."""
 import hashlib
 import json
 import secrets

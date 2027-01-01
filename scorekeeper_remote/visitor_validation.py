@@ -1,4 +1,3 @@
-"""Strict, small contracts for optional anonymous activity collection."""
 import re
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
@@ -60,7 +59,6 @@ def validate_batch(payload, now):
         if row['browser'] not in ('chrome','edge','firefox','safari','other'): invalid()
         occurred = timestamp(row['occurred_at'])
         if not now-timedelta(hours=24) <= occurred <= now+timedelta(minutes=5): invalid()
-        # Only public dashboard entity/filter actions are supported.
         if row['event'] in ('player_open','game_open','filter_change','view_change') and row['page'] != 'dashboard': invalid()
         if row['event'] == 'download' and row['page'] != 'scorekeeper': invalid()
         output.append({**row, 'properties': properties(row['event'], row['properties']),
@@ -68,7 +66,6 @@ def validate_batch(payload, now):
     return output
 
 def validate_report_range(args, now):
-    # Include the current millisecond in a fresh report; BSON dates have ms precision.
     end = timestamp(args['end']) if args.get('end') else now+timedelta(milliseconds=1)
     start = timestamp(args['start']) if args.get('start') else end-timedelta(days=7)
     if end <= start or end-start > RETENTION or end > now+timedelta(days=1): invalid()

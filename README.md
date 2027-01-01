@@ -144,6 +144,7 @@ Use a current Node.js runtime; Node.js 24 and Python 3.12 match the container co
 ```sh
 git clone https://github.com/BarryNiu-Wahaha/courtside-scorekeeper.git
 cd courtside-scorekeeper
+node build.cjs
 python -m http.server 8000 --bind 127.0.0.1
 ```
 

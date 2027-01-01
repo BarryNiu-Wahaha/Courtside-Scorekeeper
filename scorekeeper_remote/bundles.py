@@ -1,4 +1,4 @@
-﻿import csv
+import csv
 import io
 import tempfile
 from dataclasses import dataclass
@@ -47,7 +47,6 @@ def validate_upload(document):
     normalized={'schema_version':document['schema_version'],'finished':True,'events_csv':events_text,'participation_csv':document['participation_csv']}
     if document['schema_version']==2:normalized['lineups']=validate_lineups(document.get('lineups'),events.events,participation)
     elif 'lineups' in document:raise ValidationError('Lineups require schema_version 2')
-    # Preserve absence for legacy retry hashes; metadata is optional in v1.
     if 'game_details' in document:
         details=document['game_details']
         if not isinstance(details,dict): raise ValidationError('game_details must be an object')

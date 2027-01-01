@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#f4f6fa">
   <title>CourtSide · Team Scorekeeper</title>
-  <style>/* INLINE_STYLES */</style>
+  <style>{{INLINE_STYLES}}</style>
 </head>
 <body>
   <div class="app-shell">
@@ -53,7 +53,7 @@
   <input id="restore-file" type="file" accept=".json,application/json" hidden>
   <dialog id="upload-dialog"><form id="upload-form"><h2>Upload finished game</h2><p id="upload-status" class="dialog-description" role="status"></p><label class="coverage-choice"><input id="upload-complete" type="checkbox"> Full statistics recorded for both teams (including misses, rebounds and turnovers)</label><p class="form-note">Enables estimated pace and efficiency. Leave unchecked if recording was incomplete.</p><label>Scorekeeper PIN<input id="upload-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="64" required></label><div class="actions"><button id="upload-submit" type="submit" class="button dark">Upload game</button><button type="button" class="button subtle" data-close>Close</button></div></form></dialog>
   <dialog id="correction-dialog"><form id="correction-form"><div class="dialog-heading"><h2>Correct statistical action</h2><button type="button" class="close-button" data-close aria-label="Close">×</button></div><p id="correction-time" class="dialog-description"></p><label>Team<select id="correction-side"><option value="HOME">Our team</option><option value="AWAY">Opponent</option></select></label><label>Player<select id="correction-player"></select></label><label>Action<select id="correction-type"></select></label><label><input type="checkbox" id="correction-delete"> Delete this action</label><h3>Related actions</h3><p class="form-note">Select related actions to delete together, or link an assist to this made basket. Nearby events are suggestions only. Resolve other details by opening their event.</p><div id="correction-related"></div><label><input type="checkbox" id="correction-unlink"> Remove existing links involving this action</label><p id="correction-error" role="alert"></p><div class="actions"><button class="button dark" type="submit">Save correction</button><button id="correction-restore" class="button subtle" type="button">Restore deletion group</button><button class="button subtle" type="button" data-close>Cancel</button></div></form></dialog>
-  <script>/* INLINE_SCRIPTS */</script>
+  <script>{{INLINE_SCRIPTS}}</script>
 </body>
 </html>
 

@@ -1,6 +1,3 @@
--- One-time upgrade for the original three-table installation.
--- Existing games, players and events are preserved. DDL commits statement by statement.
--- Prefer python -m scorekeeper_pipeline migrate-db for an idempotent, resumable upgrade.
 USE scorekeeper;
 ALTER TABLE players
     MODIFY last_seen_at DATETIME(6) NULL,

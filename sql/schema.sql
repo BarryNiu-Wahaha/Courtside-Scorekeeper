@@ -1,5 +1,3 @@
--- Run in Workbench, or use: python -m scorekeeper_pipeline init-db
--- These statements create objects if absent and never drop existing data.
 CREATE DATABASE IF NOT EXISTS `scorekeeper` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
 USE `scorekeeper`;
 

@@ -37,7 +37,6 @@
     rawSaved=localStorage.getItem(KEY);
     if(rawSaved){const loaded=JSON.parse(rawSaved);E.validateState(loaded);state=loaded;}
     else {
-      // Preserve legacy roster identities without fabricating event history from totals.
       const legacy=localStorage.getItem('basketballStats');
       if(legacy){try{const old=JSON.parse(legacy);if(Array.isArray(old.players)&&old.players.length){const migrated=old.players.map(p=>({id:`P_LEGACY_${p.id}`,name:p.name,number:Number(p.number)}));E.validateState({...state,roster:migrated});state.roster=migrated;}}catch{} }
       save();
@@ -174,7 +173,6 @@
     try {
       const loaded=JSON.parse(await file.text());E.validateState(loaded);
       confirm('Restore this backup?',`Replace this device’s workspace with ${loaded.games.length} saved games and ${loaded.roster.length} players? Download a backup of your current workspace first if you need to keep it.`,()=>{
-        // Verify the browser can persist the replacement before swapping the in-memory workspace.
         for(const g of loaded.games)if(g.running)E.pause(g);
         try{localStorage.setItem(KEY,JSON.stringify(loaded));}catch{toast('Restore failed: this browser could not save the backup. Current data is unchanged.',true);return;}
         state=loaded;saveBlocked=false;rawSaved=null;$('recovery-button').hidden=true;selectedId=null;save();render();toast('Backup restored. Game clocks are paused.');
@@ -263,7 +261,6 @@
   });
   $('history-list').addEventListener('click',e=>{const b=e.target.closest('[data-game]');if(!b)return;run(()=>{if(current()?.running)E.pause(current());state.currentGameId=b.dataset.game;selectedId=null;side='HOME';$('history-dialog').close();});});
 
-  // The hosted build injects only a public API address. PINs/tokens stay in memory.
   const remoteBase=globalThis.COURTSIDE_CONFIG?.apiBase||'';
   let remoteClient=null,uploadBusy=false,rosterSyncPromise=null;
   function syncSharedRoster(){
