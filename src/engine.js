@@ -77,9 +77,10 @@
     assertMutable(game);
     if(!game.started || game.finished) throw Error('Start or reopen the game before recording stats.');
     if(!Object.hasOwn(TYPES,type) || !['HOME','AWAY'].includes(side)) throw Error('Invalid stat action.');
-    if(side==='HOME' && (!player || !game.roster.some(p=>p.id===player.id))) throw Error('Select a player first.');
-    if(side==='HOME'&&game.lineup&&!game.lineup.includes(player.id))throw Error('Select a player currently on court.');
-    const p=side==='HOME'?game.roster.find(p=>p.id===player.id):null;
+    const teamBoard=player===null && ['OFF_REBOUND','DEF_REBOUND'].includes(type);
+    if(side==='HOME' && !teamBoard && (!player || !game.roster.some(p=>p.id===player.id))) throw Error('Select a player first.');
+    if(side==='HOME'&&!teamBoard&&game.lineup&&!game.lineup.includes(player.id))throw Error('Select a player currently on court.');
+    const p=side==='HOME'&&!teamBoard?game.roster.find(p=>p.id===player.id):null;
     const event={game_id:game.id, event_id:(game.gameEvents.at(-1)?.event_id||0)+1,
       game_date:game.date, opponent:game.opponent, player_id:p?.id??'', player_name:p?.name??'', jersey_number:p?.number??'',
       quarter:game.quarter, game_clock:clock(game,now), event_type:type, points_value:TYPES[type], recorded_at:new Date(now).toISOString(),
@@ -141,7 +142,7 @@
         check(e.game_id===g.id&&e.game_date===g.date&&e.opponent===g.opponent&&Object.hasOwn(TYPES,e.event_type)&&e.points_value===TYPES[e.event_type]&&typeof e.is_voided==='boolean');
         check(['HOME','AWAY'].includes(e.team_side)&&typeof e.quarter==='string'&&/^(?:[1-4]|OT[1-9]\d*)$/.test(e.quarter)&&typeof e.game_clock==='string'&&/^\d{2}:[0-5]\d$/.test(e.game_clock));
         check(typeof e.recorded_at==='string'&&Number.isFinite(Date.parse(e.recorded_at)));
-        if(e.team_side==='HOME')check(g.roster.some(p=>p.id===e.player_id)&&str(e.player_name)&&Number.isInteger(e.jersey_number)&&e.jersey_number>=0&&e.jersey_number<=99);
+        if(e.team_side==='HOME' && !(e.player_id==='' && ['OFF_REBOUND','DEF_REBOUND'].includes(e.event_type)))check(g.roster.some(p=>p.id===e.player_id)&&str(e.player_name)&&Number.isInteger(e.jersey_number)&&e.jersey_number>=0&&e.jersey_number<=99);
         else check(e.player_id===''&&e.player_name===''&&e.jersey_number==='');
       }
     }

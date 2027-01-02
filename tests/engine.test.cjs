@@ -7,6 +7,17 @@ const E = fs.existsSync(enginePath) ? require(enginePath) : {};
 const player = {id:'permanent-7', name:'牛天齐', number:7};
 const config = {date:'2026-09-07', opponent:'Team A', minutes:10, overtimeMinutes:5};
 function game() { assert.equal(typeof E.createGame,'function','event engine must create a game'); return E.createGame(config,[player]); }
+test('team boards count once without changing player totals and can be undone',()=>{
+  const g=game(); E.start(g,1000);
+  E.recordEvent(g,'OFF_REBOUND',null);
+  E.recordEvent(g,'DEF_REBOUND',null);
+  assert.equal(E.stats(g,'HOME').rebounds,2);
+  assert.equal(E.stats(g,'HOME',player.id).rebounds,0);
+  assert.throws(()=>E.recordEvent(g,'ASSIST',null));
+  E.undo(g);
+  assert.equal(E.stats(g,'HOME','').offensive,1);
+  assert.equal(E.stats(g,'HOME').defensive,0);
+});
 test('all thirteen stat actions create exactly one sequential event with correct point values', () => {
   const g=game(); E.start(g,1000);
   const cases=[['2PT_MADE',2],['2PT_MISSED',0],['3PT_MADE',3],['3PT_MISSED',0],['FT_MADE',1],['FT_MISSED',0],['OFF_REBOUND',0],['DEF_REBOUND',0],['ASSIST',0],['STEAL',0],['BLOCK',0],['TURNOVER',0],['FOUL',0]];

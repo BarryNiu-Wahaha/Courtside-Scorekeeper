@@ -174,6 +174,18 @@ async function screenshot(name,width,height){await send('Emulation.setDeviceMetr
  await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
  assert.equal((await current()).gameEvents.length,rapidBefore+10);
  assert.equal(await evaluate('document.querySelector("#home-score").getAnimations().length'),0);
+ const chosen=await evaluate('document.querySelector("[data-player].selected")?.dataset.player');
+ await tap('[data-team-board="OFF_REBOUND"]');
+ assert.equal((await current()).gameEvents.length,rapidBefore+11);
+ assert.equal((await current()).gameEvents.at(-1).player_id,'');
+ assert.equal(await evaluate('document.querySelector("[data-player].selected")?.dataset.player'),chosen);
+ await evaluate('location.reload()');await delay(500);
+ await tap('[data-team-board="DEF_REBOUND"]');
+ const board=(await current()).gameEvents.at(-1);
+ assert.equal(board.event_type,'DEF_REBOUND');
+ assert.equal(board.player_id,'');
+ await click('[data-event="'+board.event_id+'"]');
+ assert.equal(await evaluate('document.querySelector("#correction-player").value'),'');
  assert.deepEqual(errors,[],'no browser JavaScript errors');assert.ok(!requests.some(u=>/^https?:/.test(u)),'app works without network requests');
  console.log('Browser smoke passed: setup, all 13 actions, undo, opponent records, roster identity, clock correction, periods, CSV download, refresh, box score, finish/reopen, game history, backup/restore, corrupt-storage recovery, five responsive sizes, offline operation.');
  console.log('Screenshots and exported CSV: tests/artifacts/');

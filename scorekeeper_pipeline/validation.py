@@ -58,14 +58,15 @@ def _event(row, line):
     _require(game_date.year>=1000,'game_date must be in year 1000 or later')
     opponent=_text(row['opponent'],'opponent',100)
     _require(row['team_side'] in ('HOME','AWAY'),'team_side must be HOME or AWAY')
-    if row['team_side']=='HOME':
+    team_board = row['event_type'] in ('OFF_REBOUND','DEF_REBOUND') and not row['player_id']
+    if row['team_side']=='HOME' and not team_board:
         _require(bool(re.fullmatch(r'P[A-Za-z0-9_-]{1,127}',row['player_id'])), 'HOME player_id must start with P and use letters, digits, _ or - (maximum 128 characters)')
         player_id=row['player_id'];player_name=_text(row['player_name'],'player_name',100)
         jersey=_integer(row['jersey_number'],'jersey_number',0,99)
         if player_id=='P_GUEST':
             _require(player_name=='Guest Player' and jersey==0,'Guest identity must be anonymous: Guest Player, jersey 0')
     else:
-        _require(not any(row[f] for f in ('player_id','player_name','jersey_number')), 'AWAY player_id, player_name and jersey_number must all be empty')
+        _require(not any(row[f] for f in ('player_id','player_name','jersey_number')), 'Team-level player_id, player_name and jersey_number must all be empty')
         player_id=player_name=jersey=None
     _require(bool(re.fullmatch(r'(?:[1-4]|OT[1-9][0-9]{0,7})',row['quarter'])), 'quarter must be 1–4 or OT1, OT2, etc.')
     _require(bool(re.fullmatch(r'[0-9]{2}:[0-5][0-9]',row['game_clock'])), 'game_clock must use MM:SS with seconds 00–59')

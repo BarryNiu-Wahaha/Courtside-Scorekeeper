@@ -30,6 +30,21 @@ class MySQLTests(unittest.TestCase):
     def rows(self,sql,args=()):
         with D.connect(self.config) as conn:
             with conn.cursor() as cursor:cursor.execute(sql,args);return cursor.fetchall()
+    def test_team_board_migration_preserves_existing_play(self):
+        D.import_batch(self.config,self.batch([BASE]))
+        dialect='postgres' if self.config.postgres_url else 'mysql'
+        script=Path(D.__file__).parent.parent/'sql'/f'migrate_team_rebounds_{dialect}.sql'
+        with D.connect(self.config) as conn:
+            with conn.cursor() as cursor:
+                cursor.execute(script.read_text(encoding='utf-8'))
+            conn.commit()
+        board=dict(BASE,event_id='2',event_type='OFF_REBOUND',points_value='0',
+                   player_id='',player_name='',jersey_number='')
+        D.import_batch(self.config,self.batch([BASE,board]))
+        plays=self.rows('SELECT player_id,event_type FROM events ORDER BY event_id')
+        self.assertEqual([(p['player_id'],p['event_type']) for p in plays],
+                         [('P007','3PT_MADE'),(None,'OFF_REBOUND')])
+
     def test_import_twice_preserves_chinese_and_does_not_duplicate(self):
         batch=self.batch([BASE]);first=D.import_batch(self.config,batch);second=D.import_batch(self.config,batch)
         self.assertEqual(first.inserted,1);self.assertEqual(second.inserted,0);self.assertEqual(second.unchanged,1)

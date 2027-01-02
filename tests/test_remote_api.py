@@ -31,6 +31,21 @@ class RemoteApiTests(unittest.TestCase):
     def auth(self, role='scorekeeper'):
         return {'Authorization':'Bearer '+self.token(role)}
 
+    def test_team_rebound_publishes_without_player_credit(self):
+        roster,payload=upload()
+        self.repo.apply_roster_csv(csv_text(tuple(roster[0]),roster))
+        shot=next(csv.DictReader(io.StringIO(payload['events_csv'])))
+        board=dict(shot,event_id='2',event_type='DEF_REBOUND',points_value='0',
+                   player_id='',player_name='',jersey_number='')
+        payload['events_csv']=csv_text(EVENT_COLUMNS,[shot,board])
+        response=self.client.post('/api/games',json=payload,headers=self.auth())
+        self.assertEqual(response.status_code,201,response.get_json())
+        from scorekeeper_remote.publishing import public_snapshot
+        game=public_snapshot(self.published[-1])['games'][0]
+        self.assertEqual(game['team_rebounds'],dict(offensive=0,defensive=1,rebounds=1))
+        self.assertEqual(game['home_stats']['rebounds'],1)
+        self.assertEqual(sum(p['stats']['rebounds'] for p in game['players']),0)
+
     def test_upload_is_atomic_and_duplicate_is_unchanged(self):
         roster,payload=upload(); self.repo.apply_roster_csv(csv_text(('player_id','player_name','jersey_number','enrollment_year','status_override'),roster))
         first=self.client.post('/api/games',json=payload,headers=self.auth())

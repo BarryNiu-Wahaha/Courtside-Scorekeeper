@@ -111,6 +111,10 @@ For browser access through a local development server, run `python -m http.serve
 
 ## Corrections, recording speed and final exports
 
+Tap **Team OREB** or **Team DREB** once to credit our team, even while an opponent or player is selected. Selection stays unchanged. The Team Rebounds row is included in our totals. To reassign a rebound, choose a player or Team Rebounds in the correction dialog.
+
+Exports use HOME and the usual rebound type with all three player fields blank. Before accepting these uploads on existing databases, apply the matching migrate_team_rebounds_postgres.sql or migrate_team_rebounds_mysql.sql in sql and update the API.
+
 Select any action in the event feed to edit its player/team or statistical type, or delete it. The original game time and lineup stay attached. Opening the correction dialog pauses the clock; resume manually afterward. Related actions can be selected for deletion or explicitly linked as shot/assist pairs. Nearby events are suggestions, not automatic links. Invalid linked assists must be corrected, deleted or unlinked. Select a deleted action to restore its deletion group. Substitutions and clock/period history are not editable through this dialog.
 
 Clock speed offers 1×, 1.5×, 2× and 4×. Every new game starts at 1×; an existing game retains its speed. Player minutes advance in game time: thirty real seconds at 2× adds one minute. Match your video on the separate device manually.

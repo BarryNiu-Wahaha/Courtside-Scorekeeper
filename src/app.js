@@ -16,7 +16,7 @@
   function confirmPlay(event){
     const feedback=$('action-confirmation');
     clearTimeout(feedbackTimer);
-    feedback.textContent=`✓ #${event.event_id} · ${event.team_side==='HOME'?'#'+event.jersey_number+' '+event.player_name:event.opponent} · ${labels[event.event_type]}`;
+    feedback.textContent=`✓ #${event.event_id} · ${event.team_side==='HOME'?(event.player_id?'#'+event.jersey_number+' '+event.player_name:'Our team'):event.opponent} · ${labels[event.event_type]}`;
     feedback.classList.add('visible');
     feedbackTimer=setTimeout(()=>feedback.classList.remove('visible'),1600);
     if(event.points_value&&inputMethod==='pointer'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -80,13 +80,14 @@
     $('selected-player').innerHTML=`<span class="selected-avatar">${side==='AWAY'?'A':player?player.number:'—'}</span><div><div class="selected-name">${html(name)}</div><div class="selected-description">${side==='AWAY'?'Team-level recording':player?'Recording for our team':'Select a player from the roster'}</div></div><span class="selection-tag">${side==='AWAY'?'OPPONENT':'OUR TEAM'}</span>`;
     $('home-side').classList.toggle('active',side==='HOME');$('away-side').classList.toggle('active',side==='AWAY');$('home-side').setAttribute('aria-pressed',side==='HOME');$('away-side').setAttribute('aria-pressed',side==='AWAY');
     document.querySelectorAll('[data-stat]').forEach(b=>b.disabled=!g||!g.started||g.finished||(side==='HOME'&&!player));
-    $('recording-hint').textContent=!g?'Create a game to start recording.':g.finished?'Game complete. Select a recorded action to correct it before export.':!g.started?'Start the game clock to enable recording.':side==='HOME'&&!player?'Select a player, then tap a stat.':'Each tap records one play at the displayed game time.';
+    document.querySelectorAll('[data-team-board]').forEach(b=>b.disabled=!g?.started||g.finished);
+    $('recording-hint').textContent=!g?'Create a game to start recording.':g.finished?'Game complete. Select a recorded action to correct it before export.':!g.started?'Start the game clock to enable recording.':side==='HOME'&&!player?'Tap a team rebound directly or select a player.':'Each tap records one play at the displayed game time.';
     const events=g?.gameEvents||[];
     $('event-count').textContent=events.length;
     $('event-list').innerHTML=[...events].reverse().map(e=>{
       const category=e.event_type.endsWith('_MADE')?'made':e.event_type.endsWith('_MISSED')?'missed':['FOUL','TURNOVER'].includes(e.event_type)?'danger':'';
       const icon=e.points_value?`+${e.points_value}`:category==='missed'?'×':{OFF_REBOUND:'OR',DEF_REBOUND:'DR',ASSIST:'A',STEAL:'S',BLOCK:'B',TURNOVER:'TO',FOUL:'F'}[e.event_type]||'•';
-      return `<div class="event-item" data-event="${e.event_id}" role="button" tabindex="0" aria-label="Correct play ${e.event_id}" data-void="${e.is_voided}"><span class="event-icon ${category}">${icon}</span><div class="event-body"><strong>${html(labels[e.event_type])}</strong><small>${e.team_side==='HOME'?`#${e.jersey_number} ${html(e.player_name)}`:`${html(e.opponent)} · Opponent`}${e.is_voided?' · VOIDED':''}</small></div><div class="event-time">${html(e.game_clock)}<small>${e.quarter.startsWith('OT')?html(e.quarter):'Q'+html(e.quarter)} · #${e.event_id}</small></div></div>`;
+      return `<div class="event-item" data-event="${e.event_id}" role="button" tabindex="0" aria-label="Correct play ${e.event_id}" data-void="${e.is_voided}"><span class="event-icon ${category}">${icon}</span><div class="event-body"><strong>${html(labels[e.event_type])}</strong><small>${e.team_side==='HOME'?(e.player_id?`#${e.jersey_number} ${html(e.player_name)}`:'Our team'):`${html(e.opponent)} · Opponent`}${e.is_voided?' · VOIDED':''}</small></div><div class="event-time">${html(e.game_clock)}<small>${e.quarter.startsWith('OT')?html(e.quarter):'Q'+html(e.quarter)} · #${e.event_id}</small></div></div>`;
     }).join('')||'<div class="empty-state"><span class="empty-icon">◎</span>Your game starts here.<br>Record a play to see it in the feed.</div>';
     $('undo-button').disabled=!events.some(e=>!e.is_voided)||!!g?.finalizedAt||!!g?.remote;
     $('export-button').disabled=!g;$('finish-button').disabled=!g||!!g.finalizedAt||!!g.remote;
@@ -98,7 +99,7 @@
     const g=current();if(!g){$('box-table').innerHTML='<div class="empty-state">Create a game to see your team stats.</div>';return;}
     const cells=s=>`<td>${s.points}</td><td>${s.fgm}/${s.fga}</td><td>${s.threeMade}/${s.threeAttempts}</td><td>${s.ftm}/${s.fta}</td><td>${s.offensive}</td><td>${s.defensive}</td><td>${s.rebounds}</td><td>${s.assists}</td><td>${s.steals}</td><td>${s.blocks}</td><td>${s.turnovers}</td><td>${s.fouls}</td>`;
     const players=g.roster.filter(p=>!g.squad||g.squad.includes(p.id)||g.gameEvents.some(e=>e.player_id===p.id));
-    $('box-table').innerHTML=`<table><thead><tr><th>PLAYER</th><th>MIN</th><th>PTS</th><th>FG</th><th>3PT</th><th>FT</th><th>OREB</th><th>DREB</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>TO</th><th>PF</th></tr></thead><tbody>${players.map(p=>`<tr><td>#${p.number} ${html(p.name)}${g.starters?.includes(p.id)?' (starter)':''}</td><td>${g.participation?.[p.id]?T.minutes(g,p.id,Date.now()).toFixed(2):'—'}</td>${cells(E.stats(g,'HOME',p.id))}</tr>`).join('')}</tbody><tfoot><tr><td>Our team</td><td>—</td>${cells(E.stats(g,'HOME'))}</tr><tr><td>${html(g.opponent)}</td><td>—</td>${cells(E.stats(g,'AWAY'))}</tr></tfoot></table>`;
+    $('box-table').innerHTML=`<table><thead><tr><th>PLAYER</th><th>MIN</th><th>PTS</th><th>FG</th><th>3PT</th><th>FT</th><th>OREB</th><th>DREB</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>TO</th><th>PF</th></tr></thead><tbody>${players.map(p=>`<tr><td>#${p.number} ${html(p.name)}${g.starters?.includes(p.id)?' (starter)':''}</td><td>${g.participation?.[p.id]?T.minutes(g,p.id,Date.now()).toFixed(2):'—'}</td>${cells(E.stats(g,'HOME',p.id))}</tr>`).join('')}<tr><td>Team Rebounds</td><td>—</td>${cells(E.stats(g,'HOME',''))}</tr></tbody><tfoot><tr><td>Our team</td><td>—</td>${cells(E.stats(g,'HOME'))}</tr><tr><td>${html(g.opponent)}</td><td>—</td>${cells(E.stats(g,'AWAY'))}</tr></tfoot></table>`;
 
     if(g.finished){
       const format=(v,d=1)=>v==null?'—':v.toFixed(d);
@@ -108,8 +109,8 @@
   }
   $('roster-list').addEventListener('click',event=>{const b=event.target.closest('[data-player]');if(b){selectedId=b.dataset.player;side='HOME';render();}});
   $('home-side').addEventListener('click',()=>{side='HOME';render();});$('away-side').addEventListener('click',()=>{side='AWAY';render();});
-  document.querySelectorAll('[data-stat]').forEach(b=>b.addEventListener('click',()=>run(()=>{
-    const g=current();const event=E.recordEvent(g,b.dataset.stat,g.roster.find(p=>p.id===selectedId),side);
+  document.querySelectorAll('[data-stat],[data-team-board]').forEach(b=>b.addEventListener('click',()=>run(()=>{
+    const g=current();const event=b.dataset.teamBoard?E.recordEvent(g,b.dataset.teamBoard,null,'HOME'):E.recordEvent(g,b.dataset.stat,g.roster.find(p=>p.id===selectedId),side);
     confirmPlay(event);
   })));
   $('clock-button').addEventListener('click',()=>run(()=>{const g=current();if(!g.lineup){chooseLineup();return;}g.running?E.pause(g):E.start(g);}));
@@ -128,13 +129,19 @@
   function editEvent(id){
     const g=current();E.assertMutable(g);if(g.running)E.pause(g);save();render();const e=g.gameEvents.find(x=>x.event_id===id);if(!e)return;correctionId=id;
     $('correction-time').textContent=`Play #${id} · ${e.quarter} · ${e.game_clock} (time stays unchanged)`;
-    $('correction-side').value=e.team_side;$('correction-player').innerHTML=g.roster.filter(p=>!g.squad||g.squad.includes(p.id)).map(p=>`<option value="${html(p.id)}">#${p.number} ${html(p.name)}</option>`).join('');$('correction-player').value=e.player_id||g.roster[0]?.id;
+    $('correction-side').value=e.team_side;$('correction-player').innerHTML=g.roster.filter(p=>!g.squad||g.squad.includes(p.id)).map(p=>`<option value="${html(p.id)}">#${p.number} ${html(p.name)}</option>`).join('');$('correction-player').add(new Option('Team Rebounds',''));
+    if(e.team_side==='HOME')$('correction-player').value=e.player_id;
     $('correction-type').innerHTML=Object.keys(E.TYPES).map(t=>`<option value="${t}">${html(labels[t])}</option>`).join('');$('correction-type').value=e.event_type;$('correction-delete').checked=e.is_voided;$('correction-unlink').checked=false;$('correction-error').textContent='';
     const linked=new Set((g.eventLinks||[]).flatMap(l=>l.assistEventId===id?[l.shotEventId]:l.shotEventId===id?[l.assistEventId]:[]));
-    $('correction-related').innerHTML=g.gameEvents.filter(x=>x.event_id!==id&&!x.is_voided&&(Math.abs(x.event_id-id)<=5||linked.has(x.event_id))).map(x=>`<div class="related-row"><span>#${x.event_id} ${html(labels[x.event_type])} · ${html(x.player_name||g.opponent)}${linked.has(x.event_id)?' · linked':''}</span><label><input type="checkbox" data-related-delete="${x.event_id}"> Delete</label>${['ASSIST','2PT_MADE','3PT_MADE'].includes(x.event_type)?`<label><input type="checkbox" data-related-link="${x.event_id}" ${linked.has(x.event_id)?'checked':''}> Link</label>`:''}</div>`).join('');
+    $('correction-related').innerHTML=g.gameEvents.filter(x=>x.event_id!==id&&!x.is_voided&&(Math.abs(x.event_id-id)<=5||linked.has(x.event_id))).map(x=>`<div class="related-row"><span>#${x.event_id} ${html(labels[x.event_type])} · ${html(x.player_name||(x.team_side==='HOME'?'Our team':g.opponent))}${linked.has(x.event_id)?' · linked':''}</span><label><input type="checkbox" data-related-delete="${x.event_id}"> Delete</label>${['ASSIST','2PT_MADE','3PT_MADE'].includes(x.event_type)?`<label><input type="checkbox" data-related-link="${x.event_id}" ${linked.has(x.event_id)?'checked':''}> Link</label>`:''}</div>`).join('');
     const tx=g.correctionAudit?.findLast(t=>!t.restored&&t.changes.some(c=>c.eventId===id&&!c.before.is_voided&&c.after.is_voided));$('correction-restore').hidden=!e.is_voided||!tx;$('correction-restore').dataset.transaction=tx?.id||'';
-    $('correction-player').disabled=e.team_side==='AWAY';open('correction-dialog');
+    updateBoardOption();$('correction-player').disabled=e.team_side==='AWAY';open('correction-dialog');
   }
+  function updateBoardOption(){
+    const option=$('correction-player').querySelector('option[value=""]');
+    option.disabled=!['OFF_REBOUND','DEF_REBOUND'].includes($('correction-type').value);
+  }
+  $('correction-type').addEventListener('change',updateBoardOption);
   $('correction-side').addEventListener('change',()=>{$('correction-player').disabled=$('correction-side').value==='AWAY';});
   $('event-list').addEventListener('click',e=>{const item=e.target.closest('[data-event]');if(item)run(()=>editEvent(Number(item.dataset.event)));});
   $('event-list').addEventListener('keydown',e=>{if(['Enter',' '].includes(e.key)&&e.target.matches('[data-event]')){e.preventDefault();run(()=>editEvent(Number(e.target.dataset.event)));}});

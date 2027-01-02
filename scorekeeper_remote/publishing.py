@@ -33,6 +33,8 @@ def public_snapshot(snapshot):
     result["games"] = []
     for game in snapshot["games"]:
         clean = _pick(game, GAME_KEYS)
+        if isinstance(game.get("team_rebounds"), dict):
+            clean["team_rebounds"] = _pick(game["team_rebounds"], ("offensive","defensive","rebounds"))
         for side in ('home_stats','away_stats'):
             clean[side] = _pick(game[side], STAT_KEYS) if isinstance(game.get(side),dict) else None
         clean["players"] = []

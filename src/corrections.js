@@ -15,7 +15,7 @@
     for(const c of changes){const e=events.find(e=>e.event_id===c.eventId);if(!e||seen.has(c.eventId)||!c.patch||Object.keys(c.patch).some(k=>!['event_type','team_side','player_id','is_voided'].includes(k)))throw Error('Invalid correction fields.');seen.add(c.eventId);const before=clone(e);Object.assign(e,c.patch);
       if(!Object.hasOwn(types,e.event_type)||!['HOME','AWAY'].includes(e.team_side)||typeof e.is_voided!=='boolean')throw Error('Invalid statistical action.');
       e.points_value=types[e.event_type];
-      if(e.team_side==='AWAY'){e.player_id='';e.player_name='';e.jersey_number='';}
+      if(e.team_side==='AWAY'||(e.player_id===''&&['OFF_REBOUND','DEF_REBOUND'].includes(e.event_type))){e.player_id='';e.player_name='';e.jersey_number='';}
       else {const p=game.roster.find(p=>p.id===e.player_id&&(!game.squad||game.squad.includes(p.id)));if(!p)throw Error('Choose a player from this game squad.');e.player_name=p.name;e.jersey_number=p.number;}
       audit.push({eventId:e.event_id,before,after:clone(e)});
     }

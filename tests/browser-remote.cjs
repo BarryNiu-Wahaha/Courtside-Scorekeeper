@@ -5,7 +5,11 @@ const root=path.resolve(__dirname,'..'),artifacts=path.join(__dirname,'artifacts
 fs.mkdirSync(artifacts,{recursive:true});const profile=fs.mkdtempSync(path.join(artifacts,'browser-profile-remote-'));
 const roster=Array.from({length:5},(_,i)=>({id:'P_'+i,name:i===0?'牛天齐':'Player '+i,number:i}));
 const g=E.createGame({date:'2026-09-08',opponent:'Remote Hawks',category:'official',minutes:10,overtimeMinutes:5},roster);T.configure(g,roster.map(p=>p.id),roster.map(p=>p.id));E.start(g,1000);E.recordEvent(g,'2PT_MADE',roster[0],'HOME',1100);E.pause(g,61000);g.finished=true;
-const upload={schema_version:1,finished:true,events_csv:E.csv(g),participation_csv:T.participationCSV(g)};
+const adminGame=structuredClone(g);
+adminGame.finished=false;
+E.recordEvent(adminGame,'OFF_REBOUND',null,'HOME',61000);
+adminGame.finished=true;
+const upload={schema_version:1,finished:true,events_csv:E.csv(adminGame),participation_csv:T.participationCSV(adminGame)};
 const apiRoster=roster.map(p=>({player_id:p.id,player_name:p.name,jersey_number:p.number,enrollment_year:null,status_override:null}));
 const snap={schema_version:1,revision:1,generated_at:'2026-09-08T12:00:00Z',roster:apiRoster,games:[{game_id:g.id,game_date:g.date,opponent:g.opponent,home_points:2,away_points:0,coverage:'complete',players:apiRoster.map((p,i)=>({...p,played_ms:60000,played_count:1,starter_count:1,designated_count:1,stats:{points:i===0?2:0,fgm:i===0?1:0,fga:i===0?1:0}}))}]};
 const server=http.createServer((req,res)=>{let rel=decodeURIComponent(req.url.split('?')[0]);if(rel==='/')rel='/index.html';const filename=path.resolve(site,'.'+rel);if(!filename.startsWith(site+path.sep)){res.writeHead(403);return res.end();}try{const data=rel==='/data/stats.json'?JSON.stringify(snap):fs.readFileSync(filename);res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json'})[path.extname(filename)]||'text/plain');res.end(data);}catch{res.writeHead(404);res.end();}});
@@ -98,6 +102,7 @@ window.fetch=async function(url,options={}){
  await click('[data-section="games"]');
  await click('#admin-games button');await until("!document.querySelector('#editor').hidden");await value('#edit-category','friendly');await value('#edit-duration','45');await click('#edit-complete');await click('#event-editor input[type=checkbox]');await click('#save-game');await until("window.__adminWrites.length===2");
  const written=await evaluate('window.__adminWrites[1]');assert.equal(written.version,1);assert.ok(written.upload.events_csv.includes(',HOME,true'));assert.equal(await evaluate("document.querySelector('#admin-pin').value"),'');
+ assert.match(written.upload.events_csv,/Remote Hawks,,,,1,[^,]+,OFF_REBOUND,0,[^,]+,HOME,false/);
  assert.deepEqual(written.upload.game_details,{category:'friendly',duration_ms:2700000,stats_complete:true});
  await click('#publish');await until("document.querySelector('#admin-status').textContent.includes('published')");
  fs.writeFileSync(path.join(artifacts,'remote-admin.png'),Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));

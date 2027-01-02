@@ -23,6 +23,16 @@ class ValidationTests(unittest.TestCase):
             path=Path(directory)/'game.csv';path.write_text(text,encoding='utf-8-sig',newline='')
             return V.read_csv(path)
 
+    def test_home_team_boards(self):
+        row=dict(BASE,player_id='',player_name='',jersey_number='',points_value='0')
+        for code in ('OFF_REBOUND','DEF_REBOUND'):
+            event=self.load(fixture([dict(row,event_type=code)])).events[0]
+            self.assertIsNone(event.player_id)
+            self.assertEqual(event.team_side,'HOME')
+        for bad in (dict(row,event_type='ASSIST'),dict(row,event_type='OFF_REBOUND',jersey_number='7')):
+            with self.assertRaises(V.ValidationError):
+                self.load(fixture([bad]))
+
     def test_chinese_and_offset_timestamp_become_typed_utc_events(self):
         batch=self.load(fixture([{**BASE,'recorded_at':'2026-09-07T16:01:14.123-04:00'}]))
         event=batch.events[0]
